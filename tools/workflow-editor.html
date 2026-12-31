@@ -1,0 +1,1864 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>フロー図エディタ</title>
+<style>
+:root{
+  --ui: "Meiryo UI","Yu Gothic UI","Hiragino Sans","Noto Sans JP",sans-serif;
+  --accent:#1a73e8; --line:#d5d9e0; --bg:#eef0f3; --panel:#fafbfc; --txt:#1f2328; --muted:#6a7380;
+}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;font-family:var(--ui);font-size:12px;color:var(--txt);background:var(--bg)}
+#app{display:flex;flex-direction:column;height:100vh}
+/* header */
+#hdr{display:flex;align-items:center;gap:8px;padding:6px 10px;background:#24292f;color:#fff}
+#hdr .logo{font-weight:bold;font-size:13px;margin-right:6px;white-space:nowrap}
+#hdr #docTitle{font:inherit;padding:4px 6px;border:1px solid #57606a;border-radius:4px;background:#32383f;color:#fff;width:180px}
+#hdr .hc input[type=number]{font:inherit;border:1px solid #57606a;border-radius:4px;background:#32383f;color:#fff}
+#hdr button{font:inherit;color:#fff;background:#3a4149;border:1px solid #57606a;border-radius:4px;padding:5px 9px;cursor:pointer;white-space:nowrap}
+#hdr button:hover{background:#4a525b}
+#hdr button.primary{background:#d9480f;border-color:#e8590c;font-weight:bold}
+#hdr button.primary:hover{background:#e8590c}
+#hdr button.accent{background:#1a73e8;border-color:#3b82f6;font-weight:bold}
+#hdr button.accent:hover{background:#1557b0}
+#hdr .sp{flex:1}
+#hdr .hc{display:flex;align-items:center;gap:8px;font-size:11.5px;color:#d0d7de;margin-right:6px}
+#hdr .hc label{display:inline-flex;align-items:center;gap:3px;cursor:pointer;white-space:nowrap}
+#hdr .hc input[type=number]{width:42px;padding:2px 4px}
+#hdr .hc select{font:inherit;background:#32383f;color:#fff;border:1px solid #57606a;border-radius:4px;padding:2px}
+#hdr .hc button{padding:3px 7px}
+/* ribbon */
+#ribbon{display:flex;flex-wrap:wrap;gap:0;background:#fff;border-bottom:1px solid var(--line);padding:4px 4px 0}
+.grp{display:flex;flex-direction:column;padding:0 5px;border-right:1px solid #e6e8eb;margin-bottom:4px}
+.grp:last-child{border-right:none}
+.grp .btns{display:grid;grid-auto-flow:column;grid-template-rows:repeat(3,26px);gap:3px;align-items:center;justify-items:stretch}
+.grp .gl{font-size:10px;color:var(--muted);text-align:center;margin-top:3px}
+.rb{font:inherit;font-size:11.5px;background:#fff;border:1px solid #cfd4db;border-radius:4px;padding:4px 6px;cursor:pointer;white-space:nowrap;color:var(--txt);display:inline-flex;align-items:center;gap:4px;height:26px}
+.rb:hover{background:#eef4ff;border-color:#9bbcf3}
+.rb.on{background:#dbe8fd;border-color:var(--accent)}
+.rb svg{width:16px;height:16px;flex:none}
+.sw{display:inline-block;width:14px;height:12px;border:1px solid #333}
+.rb input[type=number],.rbin{width:46px;font:inherit;padding:2px 3px;border:1px solid #cfd4db;border-radius:3px;height:22px}
+.rb select{font:inherit;height:22px}
+label.rb{cursor:pointer}
+/* main */
+#main{flex:1;display:flex;min-height:0}
+#stage{flex:1;overflow:auto;position:relative;background:var(--bg)}
+#stageInner{position:relative;margin:24px auto;width:max-content}
+#cv{display:block;user-select:none;touch-action:none}
+#cv.drawline{cursor:crosshair}
+#cv [data-id]{cursor:move}
+#editBox{position:absolute;z-index:5;resize:none;border:2px solid var(--accent);background:rgba(255,255,255,.96);outline:none;overflow:hidden;line-height:1.3;white-space:pre-wrap;word-break:break-all;box-shadow:0 2px 10px rgba(0,0,0,.2)}
+/* panel */
+#panel{width:270px;flex:none;background:var(--panel);border-left:1px solid var(--line);overflow-y:auto;padding:10px 12px 40px}
+#panel h3{font-size:12px;margin:14px 0 6px;padding-bottom:3px;border-bottom:1px solid var(--line);color:#24292f}
+#panel h3:first-child{margin-top:2px}
+.row{display:flex;align-items:center;gap:6px;margin:5px 0}
+.row>label:first-child{width:72px;flex:none;color:var(--muted)}
+.row input[type=text],.row input[type=number],.row select,.row textarea{font:inherit;padding:3px 5px;border:1px solid #cfd4db;border-radius:3px;min-width:0;flex:1;background:#fff}
+.row input[type=color]{width:34px;height:24px;padding:0 1px;border:1px solid #cfd4db;border-radius:3px;background:#fff;flex:none}
+.row textarea{min-height:70px;resize:vertical;font-size:12px;line-height:1.4}
+.row .mini{flex:none;width:58px}
+.seg{display:inline-flex;border:1px solid #cfd4db;border-radius:4px;overflow:hidden}
+.seg button{font:inherit;border:none;background:#fff;padding:3px 8px;cursor:pointer;border-right:1px solid #e3e6ea}
+.seg button:last-child{border-right:none}
+.seg button.on{background:#dbe8fd;color:#0b4fb3;font-weight:bold}
+.pbtn{font:inherit;padding:4px 8px;border:1px solid #cfd4db;border-radius:4px;background:#fff;cursor:pointer}
+.pbtn:hover{background:#eef4ff}
+.qchips{display:flex;flex-wrap:wrap;gap:4px;margin:4px 0}
+.qchips button{font:inherit;font-size:11px;padding:2px 6px;border:1px solid #cfd4db;border-radius:3px;background:#fff;cursor:pointer}
+.qchips button:hover{background:#eef4ff;border-color:#9bbcf3}
+.hint{color:var(--muted);font-size:11px;line-height:1.5}
+.chk{display:inline-flex;align-items:center;gap:4px}
+/* status / toast / modal */
+#status{background:#fff;border-top:1px solid var(--line);padding:3px 10px;color:var(--muted);font-size:11px;display:flex;gap:16px}
+#toast{position:fixed;left:50%;bottom:36px;transform:translateX(-50%);background:#24292f;color:#fff;padding:8px 16px;border-radius:6px;opacity:0;transition:opacity .2s;pointer-events:none;z-index:50}
+#toast.show{opacity:.95}
+.modal{position:fixed;inset:0;background:rgba(0,0,0,.35);display:none;align-items:center;justify-content:center;z-index:40}
+.modal.show{display:flex}
+.modal .box{background:#fff;border-radius:8px;padding:18px 22px;max-width:600px;width:92%;max-height:88vh;overflow:auto;box-shadow:0 10px 40px rgba(0,0,0,.3)}
+.modal h2{font-size:15px;margin:0 0 10px}
+.modal ol,.modal ul{padding-left:20px;line-height:1.8;margin:6px 0}
+.modal table{border-collapse:collapse;width:100%;margin:6px 0}
+.modal td{border-bottom:1px solid #eee;padding:3px 6px}
+.modal td:first-child{white-space:nowrap;font-weight:bold;width:150px}
+.modal .acts{display:flex;justify-content:flex-end;gap:8px;margin-top:14px}
+.imp-area{width:100%;height:210px;font-family:Consolas,"MS Gothic",monospace;font-size:12px;line-height:1.5;padding:8px;border:1px solid #cfd4db;border-radius:4px;resize:vertical}
+.imp-opts{display:flex;flex-wrap:wrap;gap:12px;align-items:center;margin:8px 0;padding:8px;background:#f6f8fa;border-radius:4px}
+.imp-opts label{display:inline-flex;align-items:center;gap:4px}
+.imp-opts select,.imp-opts input[type=number]{font:inherit;padding:2px 4px;border:1px solid #cfd4db;border-radius:3px;background:#fff}
+.imp-rules{font-size:11px;color:#444;background:#fff8eb;border:1px solid #f3d9a4;border-radius:4px;padding:7px 10px;margin-bottom:8px;line-height:1.6}
+.imp-rules code{background:#fff;padding:1px 4px;border:1px solid #e0d6c3;border-radius:3px}
+#printArea{display:none}
+@media print{
+  @page{size:A4 portrait;margin:0}
+  html,body{background:#fff;height:auto}
+  #app,.modal,#toast{display:none!important}
+  #printArea{display:block!important}
+  .pp{width:210mm;height:296.8mm;overflow:hidden;break-after:page;page-break-after:always}
+  .pp:last-child{break-after:auto;page-break-after:auto}
+  .pp svg{width:210mm;height:297mm;display:block}
+  *{-webkit-print-color-adjust:exact;print-color-adjust:exact}
+}
+</style>
+</head>
+<body>
+<div id="app">
+  <div id="hdr">
+    <span class="logo">フロー図エディタ</span>
+    <input id="docTitle" title="ファイル名（保存・PDFの名前になります）">
+    <button data-act="newDoc">新規</button>
+    <button data-act="openFile">開く</button>
+    <button data-act="saveFile">保存</button>
+    <button class="accent" data-act="openImport" title="ExcelやAIで作った手順テキストを一括変換して配置します">一括読込</button>
+    <button data-act="loadSample">サンプル</button>
+    <span class="sp"></span>
+    <span class="hc"><label><input type="checkbox" id="chkGrid">グリッド</label>
+      <label><input type="checkbox" id="chkSnap">吸着</label>
+      <label>間隔<input type="number" id="gridInput" min="1" max="50" step="1">pt</label>
+      <label>表示<select id="zoomSel">
+        <option value="0.5">50%</option><option value="0.75">75%</option><option value="1">100%</option>
+        <option value="1.25">125%</option><option value="1.5">150%</option><option value="2">200%</option></select></label>
+      <button data-act="addPage" title="最後にページを追加">＋ページ</button>
+      <button data-act="delPage" title="最後のページを削除">−ページ</button></span>
+    <button data-act="help">使い方</button>
+    <button class="primary" data-act="printPdf">PDF出力</button>
+  </div>
+
+  <div id="ribbon">
+    <div class="grp"><div class="btns">
+      <button class="rb" data-act="addProc" title="四角形（処理）を挿入"><svg viewBox="0 0 16 16"><rect x="1.5" y="4" width="13" height="8" fill="#fff" stroke="#333"/></svg>処理</button>
+      <button class="rb" data-act="addRound" title="角丸（開始・終了）を挿入"><svg viewBox="0 0 16 16"><rect x="1.5" y="4" width="13" height="8" rx="3" fill="#fff" stroke="#333"/></svg>開始・終了</button>
+      <button class="rb" data-act="addDiamond" title="ひし形（判断）を挿入"><svg viewBox="0 0 16 16"><path d="M8 2 15 8 8 14 1 8Z" fill="#fff" stroke="#333"/></svg>判断</button>
+      <button class="rb" data-act="addText" title="枠なし文字（区分名など）を挿入"><svg viewBox="0 0 16 16"><text x="3" y="13" font-size="12" font-weight="bold">A</text></svg>文字</button>
+      <button class="rb" data-act="addRow" title="工程の枠＋説明の枠＋矢印をセットで追加。図形を1つ選択中なら、その下に追加してつなぎます"><svg viewBox="0 0 16 16"><rect x=".5" y="5" width="5" height="6" fill="#fff" stroke="#333"/><rect x="9" y="5" width="6.5" height="6" fill="#fff" stroke="#333"/><path d="M9 8H6m2-1.5L6 8l2 1.5" stroke="#333" fill="none"/></svg>工程＋説明</button>
+      <button class="rb" data-act="addLegend" title="凡例を挿入（使った確認区分から自動作成）"><svg viewBox="0 0 16 16"><rect x="1" y="1.5" width="14" height="13" rx="3" fill="#fff" stroke="#333"/><rect x="3" y="5" width="4" height="2.5" fill="#00B0F0"/><rect x="3" y="9.5" width="4" height="2.5" fill="#FFFF00" stroke="#999" stroke-width=".5"/></svg>凡例</button>
+    </div><div class="gl">図形</div></div>
+
+    <div class="grp"><div class="btns">
+      <button class="rb" data-act="nextDown" title="選択図形の下に追加してつなぐ">↓ 下へ</button>
+      <button class="rb" data-act="nextRight" title="選択図形の右に追加してつなぐ">→ 右へ</button>
+      <button class="rb" data-act="nextLeft" title="選択図形の左に追加してつなぐ（新しい図形→選択図形）">← 左へ</button>
+      <button class="rb" data-act="diaDown" title="選択図形の下にひし形を追加してつなぐ">◇↓ ひし形</button>
+      <button class="rb" data-act="diaRight" title="選択図形の右にひし形を追加してつなぐ">◇→ ひし形</button>
+      <button class="rb" data-act="insertStep" title="選択した図形の下（または選択した矢印の途中）に工程を割り込ませ、下の図形を自動で押し下げます">＋↓ 割り込み</button>
+    </div><div class="gl">追加してつなぐ</div></div>
+
+    <div class="grp"><div class="btns">
+      <button class="rb" data-act="connStraight" title="2つの図形を選択（最初→次）して直線矢印"><svg viewBox="0 0 16 16"><path d="M2 14 13 3M8 3h5v5" stroke="#333" fill="none"/></svg>直線矢印</button>
+      <button class="rb" data-act="connElbow" title="2つの図形を選択（最初→次）してカギ線矢印"><svg viewBox="0 0 16 16"><path d="M2 3h6v10h6M11 10.5 14 13l-3 2.5" stroke="#333" fill="none"/></svg>カギ線矢印</button>
+      <button class="rb" data-act="loopLeft" title="2つの図形を選択：下の図形の左から上の図形の左へ戻る矢印"><svg viewBox="0 0 16 16"><path d="M9 13H3V3h6M6.5 1 9 3 6.5 5" stroke="#333" fill="none"/></svg>左戻り</button>
+      <button class="rb" data-act="loopRight" title="2つの図形を選択：下の図形の右から上の図形の右へ戻る矢印"><svg viewBox="0 0 16 16"><path d="M7 13h6V3H7M9.5 1 7 3l2.5 2" stroke="#333" fill="none"/></svg>右戻り</button>
+      <button class="rb" data-act="drawLine" id="btnLine" title="ドラッグで線を引く（Shiftで水平・垂直・45°）"><svg viewBox="0 0 16 16"><path d="M2 14 14 2" stroke="#333"/></svg>線を引く</button>
+    </div><div class="gl">矢印・線</div></div>
+
+    <div class="grp"><div class="btns" id="presetBtns"></div><div class="gl">確認区分（塗り色）</div></div>
+
+    <div class="grp"><div class="btns">
+      <button class="rb" data-act="alignL" title="左揃え"><svg viewBox="0 0 16 16"><path d="M2 1v14" stroke="#333"/><rect x="3" y="3" width="10" height="3" fill="#888"/><rect x="3" y="10" width="6" height="3" fill="#888"/></svg></button>
+      <button class="rb" data-act="alignC" title="左右中央揃え（縦の流れをまっすぐに）"><svg viewBox="0 0 16 16"><path d="M8 1v14" stroke="#333"/><rect x="2" y="3" width="12" height="3" fill="#888"/><rect x="5" y="10" width="6" height="3" fill="#888"/></svg></button>
+      <button class="rb" data-act="alignR" title="右揃え"><svg viewBox="0 0 16 16"><path d="M14 1v14" stroke="#333"/><rect x="3" y="3" width="10" height="3" fill="#888"/><rect x="7" y="10" width="6" height="3" fill="#888"/></svg></button>
+      <button class="rb" data-act="alignT" title="上揃え"><svg viewBox="0 0 16 16"><path d="M1 2h14" stroke="#333"/><rect x="3" y="3" width="3" height="10" fill="#888"/><rect x="10" y="3" width="3" height="6" fill="#888"/></svg></button>
+      <button class="rb" data-act="alignM" title="上下中央揃え（横の行をまっすぐに）"><svg viewBox="0 0 16 16"><path d="M1 8h14" stroke="#333"/><rect x="3" y="2" width="3" height="12" fill="#888"/><rect x="10" y="5" width="3" height="6" fill="#888"/></svg></button>
+      <button class="rb" data-act="alignB" title="下揃え"><svg viewBox="0 0 16 16"><path d="M1 14h14" stroke="#333"/><rect x="3" y="3" width="3" height="10" fill="#888"/><rect x="10" y="7" width="3" height="6" fill="#888"/></svg></button>
+      <button class="rb" data-act="sameW" title="最初に選択した図形と同じ幅にそろえる">幅そろえ</button>
+      <button class="rb" data-act="sameH" title="最初に選択した図形と同じ高さにそろえる">高さそろえ</button>
+      <span class="rb" style="padding-right:3px" title="間隔（pt）">間隔<input type="number" id="gapInput" value="10" min="0" step="1">pt</span>
+      <button class="rb" data-act="spaceV" title="上から順に、指定の間隔で縦に並べる">縦に並べる</button>
+      <button class="rb" data-act="spaceH" title="左から順に、指定の間隔で横に並べる">横に並べる</button>
+      <button class="rb" data-act="distV" title="一番上と一番下の位置はそのままで、縦の間隔を均等に">縦を均等</button>
+      <button class="rb" data-act="distH" title="一番左と一番右の位置はそのままで、横の間隔を均等に">横を均等</button>
+    </div><div class="gl">整列・一括調整</div></div>
+
+    <div class="grp"><div class="btns">
+      <button class="rb" data-act="undo" title="元に戻す (Ctrl+Z)">↶ 戻す</button>
+      <button class="rb" data-act="redo" title="やり直し (Ctrl+Y)">↷ やり直し</button>
+      <button class="rb" data-act="dup" title="複製 (Ctrl+D)">複製</button>
+      <button class="rb" data-act="del" title="削除 (Delete)">削除</button>
+      <button class="rb" data-act="selAll" title="全選択 (Ctrl+A)">全選択</button>
+      <button class="rb" data-act="front" title="最前面へ">前面へ</button>
+      <button class="rb" data-act="back" title="最背面へ">背面へ</button>
+    </div><div class="gl">編集</div></div>
+
+
+  </div>
+
+  <div id="main">
+    <div id="stage"><div id="stageInner">
+      <svg id="cv" xmlns="http://www.w3.org/2000/svg"></svg>
+    </div></div>
+    <div id="panel"></div>
+  </div>
+  <div id="status"><span id="stSel"></span><span id="stPos"></span><span>ダブルクリックで文字入力（図形・矢印とも対応）／ 矢印キーで1pt移動（Shiftで10pt）／ Altドラッグで吸着なし</span></div>
+</div>
+
+<input type="file" id="fileIn" accept=".json,application/json" style="display:none">
+<div id="toast"></div>
+
+<div class="modal" id="mImport"><div class="box">
+  <h2>テキスト一括インポート</h2>
+  <div class="imp-rules">
+    <b>書き方のルール（Excel・Word・AIの出力をそのまま貼り付けできます）：</b><br>
+    ・<code># 見出し名</code> ：枠なしの工種見出しとして配置（見出しごとに工程の縦矢印を区切ります）<br>
+    ・<code>工程名[Tab]説明文</code>（または <code>,</code> や <code>：</code> 区切り）：「工程枠＋説明枠＋矢印」の行を生成<br>
+    ・区切り文字なしで1行に1項目：縦一列の工程ボックスを生成（先頭か末尾に <code>◇</code> でひし形）<br>
+    ・行末に <code>[材料確認]</code> <code>[段階確認]</code> <code>[監督員立会]</code> と書くと自動で色分けされます
+  </div>
+  <textarea id="impText" class="imp-area" placeholder="ここにテキストを貼り付けてください"></textarea>
+  <div class="imp-opts">
+    <label>配置方法：
+      <select id="impMode">
+        <option value="append">現在の図に追加（カーソル位置から）</option>
+        <option value="replace">キャンバスをクリアして新規作成</option>
+      </select>
+    </label>
+    <label>レイアウト：
+      <select id="impLayout">
+        <option value="auto">自動判別（区切りがあれば工程＋説明）</option>
+        <option value="row">強制：工程＋説明（2列）</option>
+        <option value="single">強制：単体ボックス（1列）</option>
+      </select>
+    </label>
+    <label>工程幅 <input type="number" id="impProcW" value="110" min="40" max="400" step="5" style="width:54px"> pt</label>
+    <label>説明幅 <input type="number" id="impDescW" value="300" min="80" max="450" step="10" style="width:54px"> pt</label>
+    <button type="button" class="pbtn" id="impSampleBtn" style="margin-left:auto">入力例を入れる</button>
+  </div>
+  <div class="acts">
+    <button class="pbtn" data-close>キャンセル</button>
+    <button class="pbtn" id="doImport" style="background:#1a73e8;color:#fff;border-color:#1a73e8;font-weight:bold">一括生成する</button>
+  </div>
+</div></div>
+
+<div class="modal" id="mPrint"><div class="box">
+  <h2>PDF出力</h2>
+  <p>この後に開く印刷画面で、次のように設定して「保存」を押してください。</p>
+  <ol>
+    <li>送信先（プリンター）：<b>PDFに保存</b>（Edgeは「PDFとして保存」）</li>
+    <li>用紙サイズ：<b>A4</b>、レイアウト：<b>縦</b></li>
+    <li>「詳細設定」→ 余白：<b>なし</b>、倍率：<b>100</b>（既定）</li>
+    <li>オプション：<b>ヘッダーとフッター</b>のチェックを外す、<b>背景のグラフィック</b>にチェック</li>
+  </ol>
+  <p class="hint">PDFの文字は画像ではなく文字として保存されるので、拡大しても線や文字はきれいなままです。グリッドや選択枠は出力されません。</p>
+  <label class="chk"><input type="checkbox" id="chkNoPrintTip">次回からこの説明を表示しない</label>
+  <div class="acts"><button class="pbtn" data-close>キャンセル</button><button class="pbtn" id="goPrint" style="background:#d9480f;color:#fff;border-color:#d9480f">印刷画面を開く</button></div>
+</div></div>
+
+<div class="modal" id="mHelp"><div class="box">
+  <h2>使い方</h2>
+  <table>
+    <tr><td>テキスト一括読込</td><td>ヘッダーの「一括読込」から、ExcelやAIで作った作業手順テキストを貼り付けて図形・矢印・色分けを一括自動生成できます</td></tr>
+    <tr><td>図形を置く</td><td>空いている所をクリックして位置を決め、「処理」「判断」などを押す</td></tr>
+    <tr><td>文字の入力</td><td>図形や矢印をダブルクリック（またはF2）。Enterで改行、枠の外をクリックかCtrl+Enterで確定、Escで取消。右のパネルからも入力できます</td></tr>
+    <tr><td>続けて作る</td><td>図形を選択して「↓下へ」「→右へ」など。矢印でつながった図形が追加されます</td></tr>
+    <tr><td>途中に割り込む</td><td>途中の図形（または上下をつなぐ矢印）を選択して「＋↓ 割り込み」。既存の矢印を自動で繋ぎ替え、下の図形を自動で押し下げます</td></tr>
+    <tr><td>工程＋説明</td><td>工程の枠を選択して押すと、その下に次の行（工程＋説明＋矢印）が追加されます</td></tr>
+    <tr><td>矢印でつなぐ</td><td>Ctrl（またはShift）を押しながら2つ選択 →「直線矢印」など。最初に選んだ図形から次の図形へつながります</td></tr>
+    <tr><td>矢印ラベル</td><td>矢印を選択して右パネルの「ラベル」に入力（「Yes / No」「承認」「不合格」などのクイックボタンもあります）。矢印のダブルクリックでも入力可</td></tr>
+    <tr><td>複数選択</td><td>空いている所からドラッグで囲む／Ctrl・Shift＋クリック</td></tr>
+    <tr><td>一括調整</td><td>複数選択して「整列・一括調整」のボタン。右パネルで幅・高さ・フォントを一括変更</td></tr>
+    <tr><td>移動・サイズ</td><td>ドラッグ。四隅・辺の□でサイズ変更。図形を動かしても矢印は付いてきます</td></tr>
+    <tr><td>確認区分の色</td><td>図形を選んで「材料確認」などを押す。名前・色の変更、区分の追加（＋区分を追加）・削除（×）は、何も選択していない時か凡例を選んだ時の右パネルで</td></tr>
+    <tr><td>凡例</td><td>「凡例」で挿入。自動ではそのページで使った区分だけを表示。凡例を選んで「表示する区分：選ぶ」にすると、載せる区分をチェックで選べます。見出しの文字も変更可</td></tr>
+    <tr><td>戻り幅・折れ位置</td><td>カギ線・戻り矢印を選ぶと線の途中に黄色の□が出ます。ドラッグで戻り幅（折れ位置）を調整。右パネルで数値入力も可</td></tr>
+    <tr><td>見出し・ページ番号</td><td>何も選択していない時の右パネルで設定</td></tr>
+    <tr><td>ショートカット</td><td>Ctrl+Z 戻す／Ctrl+Y やり直し／Ctrl+C・V コピー・貼り付け／Ctrl+D 複製／Ctrl+A 全選択／Delete 削除／Ctrl+S 保存／矢印キー 1pt移動（Shiftで10pt）</td></tr>
+    <tr><td>保存</td><td>「保存」で作業ファイル（.json）をダウンロード。「開く」で続きから編集。作業内容はこのブラウザにも自動で一時保存されます</td></tr>
+  </table>
+  <div class="acts"><button class="pbtn" data-close>閉じる</button></div>
+</div></div>
+
+<div id="printArea"></div>
+
+<script>
+"use strict";
+/* ================= 定数 ================= */
+const PW = 595.28, PH = 841.89, GAP = 28;        // A4（pt）とページ間のすき間
+const PAD = 4;                                    // 図形内の文字の余白
+const LS_KEY = 'flowEditor.v1', LS_TIP = 'flowEditor.noPrintTip';
+const FONTS = [
+  ['MS 明朝','"MS Mincho","ＭＳ 明朝",serif'],
+  ['MS P明朝','"MS PMincho","ＭＳ Ｐ明朝",serif'],
+  ['MS ゴシック','"MS Gothic","ＭＳ ゴシック",sans-serif'],
+  ['MS Pゴシック','"MS PGothic","ＭＳ Ｐゴシック",sans-serif'],
+  ['游明朝','"Yu Mincho","游明朝",YuMincho,serif'],
+  ['游ゴシック','"Yu Gothic Medium","Yu Gothic","游ゴシック",YuGothic,sans-serif'],
+  ['メイリオ','Meiryo,"メイリオ",sans-serif'],
+  ['BIZ UD明朝','"BIZ UDMincho","BIZ UD明朝",serif'],
+  ['BIZ UDゴシック','"BIZ UDGothic","BIZ UDゴシック",sans-serif'],
+  ['BIZ UDPゴシック','"BIZ UDPGothic","BIZ UDPゴシック",sans-serif'],
+  ['ヒラギノ明朝','"Hiragino Mincho ProN","Hiragino Mincho Pro",serif'],
+  ['ヒラギノ角ゴ','"Hiragino Sans","Hiragino Kaku Gothic ProN",sans-serif'],
+];
+const SIZES = [7,8,9,10,10.5,11,12,14,16,18,20,24,28];
+const NOHEAD = '、。，．,.・：；？！?!ー）)」』】〕｝〉》’”…‥ぁぃぅぇぉっゃゅょゎァィゥェォッャュョヮ';
+
+function fontStack(name){
+  const f = FONTS.find(f=>f[0]===name);
+  return f ? f[1] : `"${String(name).replace(/["']/g,'')}",sans-serif`;
+}
+
+/* ================= 状態 ================= */
+let S;                 // 文書データ
+let sel = [];          // 選択中ID（選択順）
+let undoStack = [], redoStack = [];
+let zoom = 1;
+let mode = 'select';
+let insertPt = {x:70, y:90};
+let clip = null, pasteN = 0;
+let editing = null;    // 文字編集中の要素ID（図形または矢印・線）
+let drag = null;
+
+function uid(){ return 'i' + Math.random().toString(36).slice(2,10); }
+function defSettings(){
+  return {
+    font:'MS 明朝', size:10.5, grid:5, showGrid:true, snap:true,
+    pageNum:true, pageStart:1, pageFmt:'{n}', headSize:10.5,
+    gapV:22, gapH:40,
+    line:{color:'#000000', sw:1, dash:'solid'},
+    presets:[
+      {key:'p1', label:'材料確認',   color:'#00B0F0'},
+      {key:'p2', label:'段階確認',   color:'#FFFF00'},
+      {key:'p3', label:'監督員立会', color:'#92D050'},
+    ],
+  };
+}
+function blankDoc(){
+  return {title:'フローチャート', pages:[{heading:''}], shapes:[], conns:[], lines:[], settings:defSettings()};
+}
+const ST = () => S.settings;
+
+/* ================= ユーティリティ ================= */
+const $ = s => document.querySelector(s);
+const esc = s => String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+const r2 = v => Math.round(v*100)/100;
+function toast(msg){ const t=$('#toast'); t.textContent=msg; t.classList.add('show'); clearTimeout(toast._t); toast._t=setTimeout(()=>t.classList.remove('show'),2000); }
+const pageTop = i => i*(PH+GAP);
+const totalH = () => S.pages.length*PH + (S.pages.length-1)*GAP;
+function pageOf(y){ return Math.max(0, Math.min(S.pages.length-1, Math.floor(y/(PH+GAP)))); }
+function snapV(v, alt){ return (ST().snap && !alt) ? Math.round(v/ST().grid)*ST().grid : v; }
+
+function findShape(id){ return S.shapes.find(s=>s.id===id); }
+function findConn(id){ return S.conns.find(c=>c.id===id); }
+function findLine(id){ return S.lines.find(l=>l.id===id); }
+function kindOf(id){ return findShape(id)?'shape':findConn(id)?'conn':findLine(id)?'line':null; }
+const selShapes = () => sel.map(findShape).filter(Boolean);
+const selConns  = () => sel.map(findConn).filter(Boolean);
+const selLines  = () => sel.map(findLine).filter(Boolean);
+
+/* ================= 文字の折り返し ================= */
+const mctx = document.createElement('canvas').getContext('2d');
+function wrapText(text, s, maxW){
+  mctx.font = `${s.bold?'bold ':''}${s.size}px ${fontStack(s.font)}`;
+  const out = [];
+  for (const para of String(text||'').split('\n')){
+    if (para === ''){ out.push(''); continue; }
+    let line = '';
+    for (const ch of para){
+      if (line && maxW > 0 && mctx.measureText(line+ch).width > maxW && !NOHEAD.includes(ch)){
+        out.push(line); line = ch;
+      } else line += ch;
+    }
+    out.push(line);
+  }
+  return out;
+}
+
+/* 文字が入りきらない時は枠の高さを広げる（工程＋説明の行は両方そろえる） */
+function needHeight(s){
+  if (!s.text || s.kind==='legend') return 0;
+  const maxW = s.kind==='diamond' ? s.w*0.66 - PAD*2 : s.w - PAD*2;
+  const n = wrapText(s.text, s, maxW).length;
+  const h = n*s.size*1.3 + PAD*2 + 1;
+  return s.kind==='diamond' ? h*1.7 : h;
+}
+function rowPartner(s){
+  const c = S.conns.find(c=>c.fs==='left' && c.ts==='right' && (c.from===s.id || c.to===s.id));
+  return c ? findShape(c.from===s.id ? c.to : c.from) : null;
+}
+function fitShape(s, noPush){
+  const need = needHeight(s);
+  if (need <= s.h + 0.5) return;
+  const pt = rowPartner(s);
+  const group = [s]; if (pt && Math.abs(pt.y - s.y) < 1) group.push(pt);
+  const oldBottom = Math.max(...group.map(o=>o.y+o.h));
+  s.h = Math.ceil(need);
+  if (group[1] && group[1].h < s.h) group[1].h = s.h;
+  const dh = Math.max(...group.map(o=>o.y+o.h)) - oldBottom;
+  if (noPush || dh <= 0) return;
+  // 同じ列で下にある図形を押し下げる（重なり防止）
+  const x1 = Math.min(...group.map(o=>o.x)), x2 = Math.max(...group.map(o=>o.x+o.w));
+  const pg = pageOf(s.y + 1), ids = new Set(group.map(o=>o.id));
+  for (const o of S.shapes){
+    if (ids.has(o.id) || pageOf(o.y+1) !== pg) continue;
+    if (o.y >= oldBottom - 1 && o.x < x2 && o.x + o.w > x1) o.y = r2(o.y + dh);
+  }
+}
+
+/* ================= 図形の生成 ================= */
+function newShape(kind, x, y, w, h, extra){
+  const st = ST();
+  const s = Object.assign({
+    id:uid(), kind, x, y, w, h, text:'',
+    font:st.font, size:st.size, bold:false, color:'#000000',
+    align: kind==='text' ? 'left' : 'center', valign:'middle',
+    fill: kind==='text' ? 'none' : '#ffffff',
+    stroke: kind==='text' ? 'none' : '#000000',
+    sw:1, dash:'solid', shadow:false, preset:null,
+  }, extra||{});
+  S.shapes.push(s);
+  return s;
+}
+function newConn(from, to, extra){
+  const c = Object.assign({id:uid(), from, to, route:'straight', fs:'auto', ts:'auto', off:15,
+    color:'#000000', sw:1, dash:'solid', arrowEnd:true, arrowStart:false, label:''}, extra||{});
+  S.conns.push(c);
+  return c;
+}
+
+/* ================= 接続線の経路 ================= */
+function anchor(s, side){
+  switch(side){
+    case 'top':    return {x:s.x+s.w/2, y:s.y};
+    case 'bottom': return {x:s.x+s.w/2, y:s.y+s.h};
+    case 'left':   return {x:s.x, y:s.y+s.h/2};
+    default:       return {x:s.x+s.w, y:s.y+s.h/2};
+  }
+}
+const isH = side => side==='left' || side==='right';
+const opp = {top:'bottom', bottom:'top', left:'right', right:'left'};
+function autoSides(A, B){
+  const dx = (B.x+B.w/2)-(A.x+A.w/2), dy = (B.y+B.h/2)-(A.y+A.h/2);
+  const vGap = dy>0 ? B.y-(A.y+A.h) : A.y-(B.y+B.h);
+  const hGap = dx>0 ? B.x-(A.x+A.w) : A.x-(B.x+B.w);
+  if (vGap >= hGap){ const f = dy>=0?'bottom':'top'; return [f, opp[f]]; }
+  const f = dx>=0?'right':'left'; return [f, opp[f]];
+}
+function connGeom(c){
+  const A = findShape(c.from), B = findShape(c.to);
+  if (!A || !B) return null;
+  let [fs, ts] = autoSides(A, B);
+  if (c.fs !== 'auto') fs = c.fs;
+  if (c.ts !== 'auto') ts = c.ts;
+  return {A, B, fs, ts, p1:anchor(A, fs), p2:anchor(B, ts)};
+}
+function routePts(c){
+  const G = connGeom(c); if (!G) return null;
+  const {A, B, fs, ts, p1, p2} = G;
+  if (c.route === 'straight') return [p1, p2];
+  const off = +c.off || 15;
+  if (fs === ts){                                   // 戻り矢印（同じ辺どうし）
+    if (fs==='right'){ const x=Math.max(A.x+A.w,B.x+B.w)+off; return [p1,{x,y:p1.y},{x,y:p2.y},p2]; }
+    if (fs==='left'){  const x=Math.min(A.x,B.x)-off;          return [p1,{x,y:p1.y},{x,y:p2.y},p2]; }
+    if (fs==='bottom'){const y=Math.max(A.y+A.h,B.y+B.h)+off;  return [p1,{x:p1.x,y},{x:p2.x,y},p2]; }
+    const y=Math.min(A.y,B.y)-off; return [p1,{x:p1.x,y},{x:p2.x,y},p2];
+  }
+  if (isH(fs) && isH(ts)){
+    if (Math.abs(p1.y-p2.y)<0.5) return [p1,p2];
+    const mx=(p1.x+p2.x)/2 + (+c.mo||0); return [p1,{x:mx,y:p1.y},{x:mx,y:p2.y},p2];
+  }
+  if (!isH(fs) && !isH(ts)){
+    if (Math.abs(p1.x-p2.x)<0.5) return [p1,p2];
+    const my=(p1.y+p2.y)/2 + (+c.mo||0); return [p1,{x:p1.x,y:my},{x:p2.x,y:my},p2];
+  }
+  if (isH(fs)) return [p1,{x:p2.x,y:p1.y},p2];
+  return [p1,{x:p1.x,y:p2.y},p2];
+}
+
+/* ================= 矢印・線ラベル位置と描画 ================= */
+function edgeLabelPos(pts){
+  if (!pts || pts.length < 2) return null;
+  if (pts.length === 4){
+    return {x:(pts[1].x+pts[2].x)/2, y:(pts[1].y+pts[2].y)/2};
+  }
+  if (pts.length === 3){
+    const d1 = Math.hypot(pts[1].x-pts[0].x, pts[1].y-pts[0].y);
+    const d2 = Math.hypot(pts[2].x-pts[1].x, pts[2].y-pts[1].y);
+    return d1 >= d2
+      ? {x:(pts[0].x+pts[1].x)/2, y:(pts[0].y+pts[1].y)/2}
+      : {x:(pts[1].x+pts[2].x)/2, y:(pts[1].y+pts[2].y)/2};
+  }
+  return {x:(pts[0].x+pts[1].x)/2, y:(pts[0].y+pts[1].y)/2};
+}
+function edgeLabelSVG(obj, pts){
+  if (!obj.label) return '';
+  const pos = edgeLabelPos(pts); if (!pos) return '';
+  const sz = obj.labelSize || Math.max(8, r2(ST().size - 1.5));
+  const fnt = obj.labelFont || ST().font;
+  const st = {font:fnt, size:sz, bold:false, color:obj.labelColor || obj.color || '#000000'};
+  const lines = String(obj.label).split('\n');
+  mctx.font = `${sz}px ${fontStack(fnt)}`;
+  const maxW = Math.max(10, ...lines.map(ln=>mctx.measureText(ln).width));
+  const lh = sz * 1.25;
+  const padX = 3.5, padY = 1.5;
+  const rw = maxW + padX*2, rh = lines.length*lh + padY*2;
+  const ox = +(obj.lx||0), oy = +(obj.ly||0);
+  const cx = pos.x + ox, cy = pos.y + oy;
+  const y0 = cy - (lines.length*lh)/2;
+  let g = '';
+  if (obj.labelBg !== false){
+    g += `<rect x="${r2(cx-rw/2)}" y="${r2(cy-rh/2)}" width="${r2(rw)}" height="${r2(rh)}" rx="2" fill="#ffffff" stroke="${obj.labelBorder||'#cfd4db'}" stroke-width="0.6"/>`;
+  }
+  g += `<text text-anchor="middle" ${fontAttrs(st)}>` + lines.map((ln,i)=>
+    `<tspan x="${r2(cx)}" y="${r2(y0+i*lh+lh/2)}" dominant-baseline="central">${esc(ln)||' '}</tspan>`).join('') + `</text>`;
+  return g;
+}
+
+/* ================= 描画（SVG文字列） ================= */
+function dashArr(dash, sw){
+  sw = Math.max(sw, 0.5);
+  if (dash==='dash') return ` stroke-dasharray="${r2(Math.max(4,sw*4))} ${r2(Math.max(2.5,sw*2.5))}"`;
+  if (dash==='dot')  return ` stroke-dasharray="${r2(Math.max(1,sw))} ${r2(Math.max(2,sw*2))}"`;
+  return '';
+}
+function strokeAttr(color, sw, dash){
+  if (!color || color==='none' || !(sw>0)) return 'stroke="none"';
+  return `stroke="${color}" stroke-width="${sw}"${dashArr(dash, sw)}`;
+}
+function outline(s, x, y, attrs){
+  const {w,h} = s;
+  if (s.kind==='diamond') return `<path d="M${r2(x+w/2)} ${r2(y)}L${r2(x+w)} ${r2(y+h/2)}L${r2(x+w/2)} ${r2(y+h)}L${r2(x)} ${r2(y+h/2)}Z" ${attrs}/>`;
+  const rx = s.kind==='round' ? Math.min(w,h)*0.22 : s.kind==='legend' ? 10 : 0;
+  return `<rect x="${r2(x)}" y="${r2(y)}" width="${r2(w)}" height="${r2(h)}"${rx?` rx="${r2(rx)}"`:''} ${attrs}/>`;
+}
+function fontAttrs(s, size){
+  return `font-family='${fontStack(s.font)}' font-size="${size||s.size}"${s.bold?' font-weight="bold"':''} fill="${s.color||'#000'}"`;
+}
+function legendEntries(s){
+  if (Array.isArray(s.keys)) return ST().presets.filter(p=>s.keys.includes(p.key));
+  const pg = pageOf(s.y + s.h/2);
+  const used = new Set(S.shapes.filter(o=>o.preset && pageOf(o.y+o.h/2)===pg).map(o=>o.preset));
+  const list = ST().presets.filter(p=>used.has(p.key));
+  return list.length ? list : ST().presets;
+}
+function legendHeight(s){ return 30 + legendEntries(s).length * s.size*2.3 + 6; }
+
+function shapeSVG(s, print){
+  let g = '';
+  if (s.kind==='legend') s.h = legendHeight(s);
+  if (!print) g += `<rect x="${r2(s.x)}" y="${r2(s.y)}" width="${r2(s.w)}" height="${r2(s.h)}" fill="#fff" fill-opacity="0"/>`;
+  if (s.shadow && s.kind!=='text') g += outline(s, s.x+2.5, s.y+2.5, 'fill="#000" stroke="none"');
+  const fill = (s.fill && s.fill!=='none') ? s.fill : 'none';
+  g += outline(s, s.x, s.y, `fill="${fill}" ${strokeAttr(s.stroke, s.sw, s.dash)}`);
+
+  if (s.kind==='legend'){
+    const fs = s.size*1.15, step = s.size*2.3;
+    g += `<text x="${r2(s.x+12)}" y="${r2(s.y+16)}" dominant-baseline="central" ${fontAttrs(s, fs)}>${esc(s.title==null?'凡例':s.title)}</text>`;
+    legendEntries(s).forEach((p,i)=>{
+      const yy = s.y + 34 + i*step;
+      g += `<rect x="${r2(s.x+18)}" y="${r2(yy)}" width="40" height="${r2(s.size*1.3)}" fill="${p.color}" stroke="#000" stroke-width="0.75"/>`;
+      g += `<text x="${r2(s.x+70)}" y="${r2(yy+s.size*0.65)}" dominant-baseline="central" ${fontAttrs(s, fs)}>${esc(p.label)}</text>`;
+    });
+    return `<g data-id="${s.id}">${g}</g>`;
+  }
+
+  if (s.text){
+    const maxW = s.kind==='diamond' ? s.w*0.66 - PAD*2 : s.w - PAD*2;
+    const lines = wrapText(s.text, s, maxW);
+    const lh = s.size*1.3, tot = lines.length*lh;
+    const y0 = s.valign==='top' ? s.y+PAD : s.y + (s.h-tot)/2;
+    const al = s.kind==='diamond' ? 'center' : s.align;
+    const tx = al==='left' ? s.x+PAD : al==='right' ? s.x+s.w-PAD : s.x+s.w/2;
+    const anc = al==='left' ? 'start' : al==='right' ? 'end' : 'middle';
+    g += `<text text-anchor="${anc}" ${fontAttrs(s)}>` + lines.map((ln,i)=>
+      `<tspan x="${r2(tx)}" y="${r2(y0+i*lh+lh/2)}" dominant-baseline="central">${esc(ln)||' '}</tspan>`).join('') + '</text>';
+  }
+  return `<g data-id="${s.id}">${g}</g>`;
+}
+function arrowHead(a, b, color, sw){
+  const ang = Math.atan2(b.y-a.y, b.x-a.x), L = 5 + sw*2.2, sp = 0.45;
+  const p1 = {x:b.x - L*Math.cos(ang-sp), y:b.y - L*Math.sin(ang-sp)};
+  const p2 = {x:b.x - L*Math.cos(ang+sp), y:b.y - L*Math.sin(ang+sp)};
+  return `<path d="M${r2(p1.x)} ${r2(p1.y)}L${r2(b.x)} ${r2(b.y)}L${r2(p2.x)} ${r2(p2.y)}" fill="none" stroke="${color}" stroke-width="${sw}" stroke-linejoin="miter"/>`;
+}
+const polyD = pts => 'M' + pts.map(p=>`${r2(p.x)} ${r2(p.y)}`).join('L');
+function connSVG(c, print){
+  const pts = routePts(c); if (!pts) return '';
+  let g = '';
+  if (!print) g += `<path d="${polyD(pts)}" fill="none" stroke="#000" stroke-opacity="0" stroke-width="9"/>`;
+  g += `<path d="${polyD(pts)}" fill="none" ${strokeAttr(c.color, c.sw, c.dash)} stroke-linejoin="miter"/>`;
+  if (c.arrowEnd)   g += arrowHead(pts[pts.length-2], pts[pts.length-1], c.color, c.sw);
+  if (c.arrowStart) g += arrowHead(pts[1], pts[0], c.color, c.sw);
+  g += edgeLabelSVG(c, pts);
+  return `<g data-id="${c.id}">${g}</g>`;
+}
+function lineSVG(l, print){
+  const a = {x:l.x1,y:l.y1}, b = {x:l.x2,y:l.y2};
+  let g = '';
+  if (!print) g += `<path d="${polyD([a,b])}" stroke="#000" stroke-opacity="0" stroke-width="9"/>`;
+  g += `<path d="${polyD([a,b])}" fill="none" ${strokeAttr(l.color, l.sw, l.dash)}/>`;
+  if (l.arrowEnd) g += arrowHead(a, b, l.color, l.sw);
+  if (l.arrowStart) g += arrowHead(b, a, l.color, l.sw);
+  g += edgeLabelSVG(l, [a,b]);
+  return `<g data-id="${l.id}">${g}</g>`;
+}
+function pageDecorSVG(){
+  let g = '';
+  const st = ST();
+  const hs = {font:st.font, size:st.headSize, bold:false, color:'#000'};
+  S.pages.forEach((p,i)=>{
+    const oy = pageTop(i);
+    if (p.heading) g += `<text x="56" y="${r2(oy+50)}" dominant-baseline="central" ${fontAttrs(hs)}>${esc(p.heading)}</text>`;
+    if (st.pageNum){
+      const n = (+st.pageStart||1) + i;
+      g += `<text x="${r2(PW/2)}" y="${r2(oy+PH-34)}" text-anchor="middle" dominant-baseline="central" ${fontAttrs(hs)}>${esc(String(st.pageFmt||'{n}').replace(/\{n\}/g, n))}</text>`;
+    }
+  });
+  return g;
+}
+function contentSVG(print){
+  return pageDecorSVG()
+    + S.shapes.map(s=>shapeSVG(s,print)).join('')
+    + S.conns.map(c=>connSVG(c,print)).join('')
+    + S.lines.map(l=>lineSVG(l,print)).join('');
+}
+
+/* ================= 画面描画 ================= */
+const cv = $('#cv');
+const ppt = () => zoom*4/3;          // 画面px / pt
+function render(){
+  const TH = totalH(), st = ST();
+  cv.setAttribute('viewBox', `0 0 ${PW} ${r2(TH)}`);
+  cv.setAttribute('width', r2(PW*ppt()));
+  cv.setAttribute('height', r2(TH*ppt()));
+  cv.classList.toggle('drawline', mode==='line');
+  let bg = `<defs><pattern id="grid" width="${st.grid}" height="${st.grid}" patternUnits="userSpaceOnUse">
+    <path d="M${st.grid} 0H0V${st.grid}" fill="none" stroke="#dfe3ea" stroke-width="${0.6/ppt()}"/></pattern></defs>`;
+  S.pages.forEach((p,i)=>{
+    const oy = pageTop(i);
+    bg += `<rect x="2" y="${r2(oy+2)}" width="${PW}" height="${PH}" fill="#c9ced6"/>`;
+    bg += `<rect x="0" y="${r2(oy)}" width="${PW}" height="${PH}" fill="#fff"/>`;
+    if (st.showGrid) bg += `<rect x="0" y="${r2(oy)}" width="${PW}" height="${PH}" fill="url(#grid)"/>`;
+  });
+  cv.innerHTML = `<g id="bgL">${bg}</g><g id="contentL">${contentSVG(false)}</g><g id="ovL">${overlaySVG()}</g>`;
+  updateStatus();
+}
+function overlaySVG(){
+  const k = 1/ppt(), hs = 7*k;
+  let g = '';
+  const shapes = selShapes();
+  for (const s of shapes)
+    g += `<rect x="${r2(s.x-2*k)}" y="${r2(s.y-2*k)}" width="${r2(s.w+4*k)}" height="${r2(s.h+4*k)}" fill="none" stroke="#1a73e8" stroke-width="${r2(1.2*k)}" stroke-dasharray="${r2(4*k)} ${r2(3*k)}" pointer-events="none"/>`;
+  for (const c of selConns()){
+    const pts = routePts(c); if (!pts) continue;
+    g += `<path d="${polyD(pts)}" fill="none" stroke="#1a73e8" stroke-opacity=".55" stroke-width="${r2(Math.max(3*k, c.sw+2*k))}" pointer-events="none"/>`;
+  }
+  for (const l of selLines()){
+    g += `<path d="${polyD([{x:l.x1,y:l.y1},{x:l.x2,y:l.y2}])}" stroke="#1a73e8" stroke-opacity=".55" stroke-width="${r2(Math.max(3*k,l.sw+2*k))}" pointer-events="none"/>`;
+    if (sel.length===1){
+      g += `<circle data-handle="p1" cx="${l.x1}" cy="${l.y1}" r="${r2(hs/1.6)}" fill="#fff" stroke="#1a73e8" stroke-width="${r2(1.2*k)}" style="cursor:crosshair"/>`;
+      g += `<circle data-handle="p2" cx="${l.x2}" cy="${l.y2}" r="${r2(hs/1.6)}" fill="#fff" stroke="#1a73e8" stroke-width="${r2(1.2*k)}" style="cursor:crosshair"/>`;
+    }
+  }
+  if (sel.length===1){
+    const c = findConn(sel[0]);
+    const pts = c && c.route==='elbow' ? routePts(c) : null;
+    if (pts && pts.length===4){
+      const a = pts[1], b = pts[2], vert = Math.abs(a.x-b.x) < 0.5, z = hs*1.5;
+      const mx = (a.x+b.x)/2, my = (a.y+b.y)/2;
+      g += `<rect data-handle="cmid" x="${r2(mx-z/2)}" y="${r2(my-z/2)}" width="${r2(z)}" height="${r2(z)}" rx="${r2(z/4)}" fill="#ffd43b" stroke="#b07d00" stroke-width="${r2(1.2*k)}" style="cursor:${vert?'ew':'ns'}-resize"><title>ドラッグで戻り幅・折れ位置を調整</title></rect>`;
+    }
+  }
+  if (sel.length===1 && shapes.length===1){
+    const s = shapes[0];
+    const H = {nw:[s.x,s.y], n:[s.x+s.w/2,s.y], ne:[s.x+s.w,s.y], e:[s.x+s.w,s.y+s.h/2],
+               se:[s.x+s.w,s.y+s.h], s:[s.x+s.w/2,s.y+s.h], sw:[s.x,s.y+s.h], w:[s.x,s.y+s.h/2]};
+    const cur = {nw:'nwse',se:'nwse',ne:'nesw',sw:'nesw',n:'ns',s:'ns',e:'ew',w:'ew'};
+    for (const [h,[x,y]] of Object.entries(H)){
+      if (s.kind==='legend' && h!=='e' && h!=='w') continue;
+      g += `<rect data-handle="${h}" x="${r2(x-hs/2)}" y="${r2(y-hs/2)}" width="${r2(hs)}" height="${r2(hs)}" fill="#fff" stroke="#1a73e8" stroke-width="${r2(1.2*k)}" style="cursor:${cur[h]}-resize"/>`;
+    }
+  }
+  if (!sel.length && mode==='select'){
+    const {x,y} = insertPt, a = 6*k;
+    g += `<path d="M${r2(x-a)} ${r2(y)}H${r2(x+a)}M${r2(x)} ${r2(y-a)}V${r2(y+a)}" stroke="#1a73e8" stroke-width="${r2(1.2*k)}" pointer-events="none"/>`;
+  }
+  if (drag && drag.type==='band'){
+    const b = bandRect();
+    g += `<rect x="${r2(b.x)}" y="${r2(b.y)}" width="${r2(b.w)}" height="${r2(b.h)}" fill="#1a73e8" fill-opacity=".08" stroke="#1a73e8" stroke-width="${r2(k)}" pointer-events="none"/>`;
+  }
+  return g;
+}
+function redrawOverlay(){ const o = $('#ovL'); if (o) o.innerHTML = overlaySVG(); }
+function updateStatus(){
+  const n = sel.length;
+  $('#stSel').textContent = n ? `${n} 個選択中` : '未選択（クリックした所が挿入位置になります）';
+}
+
+/* ================= 履歴・保存 ================= */
+function snapshot(){ return JSON.stringify(S); }
+function pushUndo(snap){
+  undoStack.push(snap || snapshot());
+  if (undoStack.length > 150) undoStack.shift();
+  redoStack = [];
+}
+function changed(keepPanel){
+  render();
+  if (!keepPanel) buildPanel();
+  try { localStorage.setItem(LS_KEY, snapshot()); } catch(e){}
+}
+function mutate(fn, keepPanel){ pushUndo(); fn(); changed(keepPanel); }
+function undo(){
+  if (!undoStack.length) return toast('これ以上戻せません');
+  redoStack.push(snapshot()); S = JSON.parse(undoStack.pop());
+  sel = sel.filter(kindOf); syncControls(); changed();
+}
+function redo(){
+  if (!redoStack.length) return toast('やり直す操作がありません');
+  undoStack.push(snapshot()); S = JSON.parse(redoStack.pop());
+  sel = sel.filter(kindOf); syncControls(); changed();
+}
+function normalizeDoc(d){
+  const b = blankDoc();
+  d = Object.assign(b, d);
+  d.settings = Object.assign(defSettings(), d.settings||{});
+  if (!Array.isArray(d.pages) || !d.pages.length) d.pages = [{heading:''}];
+  d.shapes = d.shapes||[]; d.conns = d.conns||[]; d.lines = d.lines||[];
+  return d;
+}
+function setDoc(d){
+  S = normalizeDoc(d); sel = []; undoStack = []; redoStack = [];
+  syncControls(); changed();
+}
+
+/* ================= 選択・挿入位置 ================= */
+function setSel(ids){ sel = ids.filter(kindOf); render(); buildPanel(); }
+function placeNew(s){
+  insertPt = {x:s.x, y:snapV(s.y + s.h + ST().gapV)};
+  sel = [s.id];
+}
+function needOne(){
+  const sh = selShapes();
+  if (sh.length !== 1){ toast('図形を1つ選択してください'); return null; }
+  return sh[0];
+}
+function needTwo(){
+  const sh = selShapes();
+  if (sh.length !== 2){ toast('図形を2つ選択してください（Ctrl＋クリック）'); return null; }
+  return sh;
+}
+
+/* ================= 操作 ================= */
+const A = {};
+A.addProc    = () => mutate(()=>placeNew(newShape('rect',    snapV(insertPt.x), snapV(insertPt.y), 110, 25)));
+A.addRound   = () => mutate(()=>placeNew(newShape('round',   snapV(insertPt.x), snapV(insertPt.y), 110, 25)));
+A.addDiamond = () => mutate(()=>placeNew(newShape('diamond', snapV(insertPt.x), snapV(insertPt.y), 110, 45)));
+A.addText    = () => mutate(()=>{ const s = newShape('text', snapV(insertPt.x), snapV(insertPt.y), 120, 18, {text:'区分名'}); placeNew(s); });
+A.addLegend  = () => mutate(()=>placeNew(newShape('legend', snapV(insertPt.x), snapV(insertPt.y), 150, 100, {size:ST().size})));
+
+function addRowAt(x, y, procText, descText, procW, descX, descW){
+  const p = newShape('rect', x, y, procW||110, 25, {text:procText||'工程名', shadow:true});
+  const d = newShape('rect', descX!=null?descX:x+p.w+ST().gapH, y, descW||300, 25,
+                     {text:descText||'説明を入力', align:'left', shadow:true});
+  newConn(d.id, p.id, {fs:'left', ts:'right'});
+  return {p, d};
+}
+A.addRow = () => mutate(()=>{
+  const sh = selShapes();
+  if (sh.length===1){
+    const base = sh[0];
+    const dc = S.conns.find(c=>c.to===base.id && c.ts==='right');
+    const desc = dc && findShape(dc.from);
+    const y = snapV(base.y + base.h + ST().gapV);
+    const {p} = addRowAt(base.x, y, '', '', base.w, desc?desc.x:null, desc?desc.w:null);
+    Object.assign(p, {font:base.font, size:base.size});
+    newConn(base.id, p.id);
+    placeNew(p);
+  } else {
+    const {p} = addRowAt(snapV(insertPt.x), snapV(insertPt.y));
+    placeNew(p);
+  }
+});
+
+/* 途中の工程への割り込み挿入 */
+function shiftBelowInPage(pg, thresholdY, deltaY, excludeIds){
+  if (deltaY <= 0) return;
+  for (const s of S.shapes){
+    if (excludeIds.has(s.id)) continue;
+    if (pageOf(s.y + s.h/2) === pg && s.y >= thresholdY - 1){
+      s.y = r2(s.y + deltaY);
+    }
+  }
+  for (const l of S.lines){
+    const midY = (l.y1 + l.y2) / 2;
+    if (pageOf(midY) === pg && Math.min(l.y1, l.y2) >= thresholdY - 1){
+      l.y1 = r2(l.y1 + deltaY);
+      l.y2 = r2(l.y2 + deltaY);
+    }
+  }
+}
+
+A.insertStep = () => {
+  const sh = selShapes();
+  const cn = selConns();
+  let base = null, targetConn = null;
+
+  if (sh.length === 1 && !cn.length){
+    base = sh[0];
+    if (base.kind === 'legend') return toast('凡例には割り込めません');
+    targetConn = S.conns.find(c=>{
+      if (c.from !== base.id) return false;
+      if (c.fs === 'left' || c.fs === 'right') return false;
+      const to = findShape(c.to);
+      return to && to.y > base.y + base.h/2;
+    }) || null;
+  } else if (cn.length === 1 && !sh.length){
+    targetConn = cn[0];
+    base = findShape(targetConn.from);
+    if (!base) return;
+  } else {
+    return toast('割り込み元の図形1つ、または矢印1本を選択してください');
+  }
+
+  mutate(()=>{
+    const st = ST();
+    const pg = pageOf(base.y + base.h/2);
+    const pt = rowPartner(base);
+    const hasRowPartner = pt && Math.abs(pt.y - base.y) < 1;
+    const baseBottom = hasRowPartner ? Math.max(base.y+base.h, pt.y+pt.h) : (base.y + base.h);
+    const newH = 25;
+    const newY = snapV(baseBottom + st.gapV);
+    const shiftAmount = r2(newH + st.gapV);
+
+    let createdMain = null;
+    const createdIds = new Set();
+
+    if (hasRowPartner){
+      const procBox = base.x < pt.x ? base : pt;
+      const descBox = base.x < pt.x ? pt : base;
+      const {p, d} = addRowAt(procBox.x, newY, '', '', procBox.w, descBox.x, descBox.w);
+      Object.assign(p, {font:procBox.font, size:procBox.size, bold:procBox.bold, sw:procBox.sw, shadow:procBox.shadow});
+      Object.assign(d, {font:descBox.font, size:descBox.size, bold:descBox.bold, sw:descBox.sw, shadow:descBox.shadow});
+      createdMain = p;
+      createdIds.add(p.id);
+      createdIds.add(d.id);
+    } else {
+      const s = newShape('rect', base.x, newY, base.w, newH, {
+        font:base.font, size:base.size, bold:base.bold, sw:base.sw, shadow:base.shadow
+      });
+      createdMain = s;
+      createdIds.add(s.id);
+    }
+
+    shiftBelowInPage(pg, baseBottom, shiftAmount, createdIds);
+
+    if (targetConn){
+      const oldTo = targetConn.to;
+      targetConn.to = createdMain.id;
+      newConn(createdMain.id, oldTo, {
+        route: targetConn.route,
+        color: targetConn.color,
+        sw: targetConn.sw,
+        dash: targetConn.dash
+      });
+    } else {
+      newConn(base.id, createdMain.id);
+    }
+
+    sel = [createdMain.id];
+    toast('途中に工程を割り込み追加しました');
+  });
+};
+
+/* ================= テキスト一括インポート ================= */
+const IMP_SAMPLE = `# 設置工
+墨出し\t機器の設置位置の墨出しを行う
+各機器据付\t各機器の据付・アンカー固定を行う
+ケーブル接続\t各機器への結線、接続を行う [段階確認]
+
+# 配管・配線工
+配管・配線\tケーブルラックへころがし配線を行い、支持及び表示標を取り付ける
+機器搬入・材料確認\t搬入機器の仕様・数量確認を行う [材料確認]
+
+# 試験工
+◇現地動作試験\t単体・連動の動作試験を行う [監督員立会]
+後片付け\t施工後の確認及び現場周辺の清掃を行う`;
+
+A.openImport = () => {
+  if (!$('#impText').value.trim()) $('#impText').value = IMP_SAMPLE;
+  $('#mImport').classList.add('show');
+  setTimeout(()=>{ $('#impText').focus(); }, 30);
+};
+$('#impSampleBtn').onclick = () => { $('#impText').value = IMP_SAMPLE; };
+
+function matchPresetByTag(text){
+  let clean = text;
+  let foundPreset = null;
+  // 末尾または文中の [材料確認] / 【材料確認】 を抽出
+  const m = clean.match(/\s*[\[【]([^\]】]+)[\]】]\s*$/);
+  if (m){
+    const tag = m[1].trim();
+    const p = ST().presets.find(pr => pr.label === tag || pr.label.includes(tag) || tag.includes(pr.label));
+    if (p){
+      foundPreset = p;
+      clean = clean.replace(m[0], '').trim();
+    }
+  }
+  return {text: clean, preset: foundPreset};
+}
+
+function parseImportLine(raw){
+  let line = raw.trim();
+  if (!line) return null;
+  if (/^[#＃]/.test(line)){
+    return {type:'heading', text: line.replace(/^[#＃]+\s*/, '').trim()};
+  }
+  const {text: body, preset} = matchPresetByTag(line);
+  // 区切り文字判定（タブ > カンマ > 全角/半角コロン）
+  let parts = null;
+  if (body.includes('\t')){
+    const idx = body.indexOf('\t');
+    parts = [body.slice(0, idx).trim(), body.slice(idx+1).trim()];
+  } else if (body.includes(',')){
+    const idx = body.indexOf(',');
+    parts = [body.slice(0, idx).trim(), body.slice(idx+1).trim()];
+  } else if (/[：:]/.test(body)){
+    const m = body.match(/[：:]/);
+    parts = [body.slice(0, m.index).trim(), body.slice(m.index+1).trim()];
+  }
+
+  let isDiamond = false;
+  const checkDia = str => {
+    if (/^[◇◆]/.test(str) || /[◇◆]$/.test(str)){
+      isDiamond = true;
+      return str.replace(/^[◇◆]\s*|\s*[◇◆]$/g, '').trim();
+    }
+    return str;
+  };
+
+  if (parts){
+    return {type:'pair', proc: checkDia(parts[0]), desc: parts[1], isDiamond, preset};
+  }
+  return {type:'single', proc: checkDia(body), desc: '', isDiamond, preset};
+}
+
+$('#doImport').onclick = () => {
+  const raw = $('#impText').value;
+  const lines = raw.split(/\r?\n/).map(parseImportLine).filter(Boolean);
+  if (!lines.length) return toast('読み込むテキストを入力してください');
+
+  const impMode = $('#impMode').value;
+  const layoutMode = $('#impLayout').value;
+  const procW = Math.max(40, parseFloat($('#impProcW').value) || 110);
+  const descW = Math.max(80, parseFloat($('#impDescW').value) || 300);
+
+  mutate(()=>{
+    const st = ST();
+    if (impMode === 'replace'){
+      S.pages = [{heading:''}];
+      S.shapes = []; S.conns = []; S.lines = [];
+      insertPt = {x:75, y:80};
+    }
+
+    let pgIdx = pageOf(insertPt.y);
+    let curY = snapV(insertPt.y);
+    const startX = snapV(insertPt.x);
+    const descX = r2(startX + procW + st.gapH);
+    const marginBottom = 55;
+    let prevProc = null;
+    const createdIds = [];
+
+    const ensureSpace = (neededH) => {
+      const limitY = pageTop(pgIdx) + PH - marginBottom;
+      if (curY + neededH > limitY){
+        pgIdx++;
+        if (pgIdx >= S.pages.length){
+          S.pages.push({heading:''});
+        }
+        curY = pageTop(pgIdx) + 80;
+        prevProc = null; // ページを跨いだら矢印接続をリセット
+      }
+    };
+
+    for (const item of lines){
+      if (item.type === 'heading'){
+        if (prevProc) curY += 4;
+        ensureSpace(24);
+        const hShape = newShape('text', Math.max(20, startX - 10), curY, 220, 18, {
+          text: item.text, bold: true
+        });
+        createdIds.push(hShape.id);
+        curY += 22;
+        prevProc = null; // 見出しごとに縦フローの連結を区切る
+        continue;
+      }
+
+      const usePair = layoutMode === 'row' || (layoutMode === 'auto' && item.type === 'pair');
+      if (usePair){
+        const pText = item.proc || '工程';
+        const dText = item.desc || '';
+        const p = newShape(item.isDiamond ? 'diamond' : 'rect', startX, curY, procW, item.isDiamond ? 42 : 25, {
+          text: pText, shadow: !item.isDiamond, bold: item.isDiamond
+        });
+        const d = newShape('rect', descX, curY, descW, 25, {
+          text: dText, align: 'left', shadow: true
+        });
+        if (item.preset){
+          p.fill = item.preset.color;
+          p.preset = item.preset.key;
+        }
+        newConn(d.id, p.id, {fs:'left', ts:'right'});
+        fitShape(d, true);
+        fitShape(p, true);
+        const rowH = Math.max(p.h, d.h);
+        p.h = rowH; d.h = rowH;
+
+        // ページ下端を超えそうなら次ページへ移動
+        const limitY = pageTop(pgIdx) + PH - marginBottom;
+        if (curY + rowH > limitY){
+          pgIdx++;
+          if (pgIdx >= S.pages.length) S.pages.push({heading:''});
+          curY = pageTop(pgIdx) + 80;
+          p.y = curY; d.y = curY;
+          prevProc = null;
+        }
+
+        if (prevProc) newConn(prevProc.id, p.id);
+        prevProc = p;
+        createdIds.push(p.id, d.id);
+        curY = r2(curY + rowH + Math.min(st.gapV, 20));
+      } else {
+        const h0 = item.isDiamond ? 44 : 25;
+        const s = newShape(item.isDiamond ? 'diamond' : 'rect', startX, curY, procW, h0, {
+          text: item.proc, bold: item.isDiamond
+        });
+        if (item.preset){
+          s.fill = item.preset.color;
+          s.preset = item.preset.key;
+        }
+        fitShape(s, true);
+
+        const limitY = pageTop(pgIdx) + PH - marginBottom;
+        if (curY + s.h > limitY){
+          pgIdx++;
+          if (pgIdx >= S.pages.length) S.pages.push({heading:''});
+          curY = pageTop(pgIdx) + 80;
+          s.y = curY;
+          prevProc = null;
+        }
+
+        if (prevProc) newConn(prevProc.id, s.id);
+        prevProc = s;
+        createdIds.push(s.id);
+        curY = r2(curY + s.h + st.gapV);
+      }
+    }
+
+    insertPt = {x: startX, y: snapV(curY)};
+    sel = createdIds;
+  });
+
+  $('#mImport').classList.remove('show');
+  toast(`${lines.filter(l=>l.type!=='heading').length} 件の工程を一括生成しました`);
+};
+
+function addNext(dir, kind){
+  const base = needOne(); if (!base) return;
+  mutate(()=>{
+    const st = ST();
+    let w = base.w, h = base.h;
+    if (kind==='diamond' && base.kind!=='diamond') h = Math.round(base.h*1.8);
+    if (kind!=='diamond' && base.kind==='diamond') h = Math.max(20, Math.round(base.h/1.8));
+    let x, y;
+    if (dir==='down'){ x = base.x + (base.w-w)/2; y = base.y + base.h + st.gapV; }
+    else if (dir==='right'){ x = base.x + base.w + st.gapH; y = base.y + (base.h-h)/2; }
+    else { x = base.x - st.gapH - w; y = base.y + (base.h-h)/2; }
+    const s = newShape(kind, r2(x), r2(snapV(y)), w, h,
+      {font:base.font, size:base.size, bold:base.bold, sw:base.sw, shadow:base.kind===kind?base.shadow:false});
+    if (dir==='left') newConn(s.id, base.id); else newConn(base.id, s.id);
+    sel = [s.id];
+  });
+}
+A.nextDown  = () => addNext('down','rect');
+A.nextRight = () => addNext('right','rect');
+A.nextLeft  = () => addNext('left','rect');
+A.diaDown   = () => addNext('down','diamond');
+A.diaRight  = () => addNext('right','diamond');
+
+A.connStraight = () => { const t = needTwo(); if (t) mutate(()=>{ sel=[newConn(t[0].id,t[1].id).id]; }); };
+A.connElbow    = () => { const t = needTwo(); if (t) mutate(()=>{ sel=[newConn(t[0].id,t[1].id,{route:'elbow'}).id]; }); };
+function loop(side){
+  const t = needTwo(); if (!t) return;
+  const [lo, up] = t[0].y > t[1].y ? [t[0],t[1]] : [t[1],t[0]];
+  mutate(()=>{ sel = [newConn(lo.id, up.id, {route:'elbow', fs:side, ts:side}).id]; });
+}
+A.loopLeft  = () => loop('left');
+A.loopRight = () => loop('right');
+A.drawLine  = () => { mode = mode==='line' ? 'select' : 'line'; $('#btnLine').classList.toggle('on', mode==='line'); if (mode==='line') toast('ドラッグで線を引きます（Escで終了）'); render(); };
+
+function applyPreset(key){
+  const sh = selShapes(); if (!sh.length) return toast('図形を選択してください');
+  mutate(()=>{
+    const p = ST().presets.find(p=>p.key===key);
+    for (const s of sh){ if (s.kind==='legend'||s.kind==='text') continue;
+      if (p){ s.fill = p.color; s.preset = p.key; } else { s.fill = '#ffffff'; s.preset = null; } }
+  });
+}
+
+function alignOp(fn){
+  const sh = selShapes().filter(s=>true);
+  if (sh.length < 2) return toast('図形を2つ以上選択してください');
+  mutate(()=>fn(sh));
+}
+A.alignL = () => alignOp(sh=>{ const v=Math.min(...sh.map(s=>s.x)); sh.forEach(s=>s.x=v); });
+A.alignR = () => alignOp(sh=>{ const v=Math.max(...sh.map(s=>s.x+s.w)); sh.forEach(s=>s.x=r2(v-s.w)); });
+A.alignC = () => alignOp(sh=>{ const a=Math.min(...sh.map(s=>s.x)), b=Math.max(...sh.map(s=>s.x+s.w)); const c=(a+b)/2; sh.forEach(s=>s.x=r2(c-s.w/2)); });
+A.alignT = () => alignOp(sh=>{ const v=Math.min(...sh.map(s=>s.y)); sh.forEach(s=>s.y=v); });
+A.alignB = () => alignOp(sh=>{ const v=Math.max(...sh.map(s=>s.y+s.h)); sh.forEach(s=>s.y=r2(v-s.h)); });
+A.alignM = () => alignOp(sh=>{ const a=Math.min(...sh.map(s=>s.y)), b=Math.max(...sh.map(s=>s.y+s.h)); const c=(a+b)/2; sh.forEach(s=>s.y=r2(c-s.h/2)); });
+A.sameW  = () => alignOp(sh=>{ const w=sh[0].w; sh.forEach(s=>s.w=w); });
+A.sameH  = () => alignOp(sh=>{ const h=sh[0].h; sh.forEach(s=>{ if(s.kind!=='legend') s.h=h; }); });
+const gapVal = () => { const v = parseFloat($('#gapInput').value); return isNaN(v)||v<0 ? 0 : v; };
+A.spaceV = () => alignOp(sh=>{ sh.sort((a,b)=>a.y-b.y); for (let i=1;i<sh.length;i++) sh[i].y = r2(sh[i-1].y+sh[i-1].h+gapVal()); });
+A.spaceH = () => alignOp(sh=>{ sh.sort((a,b)=>a.x-b.x); for (let i=1;i<sh.length;i++) sh[i].x = r2(sh[i-1].x+sh[i-1].w+gapVal()); });
+A.distV  = () => alignOp(sh=>{ sh.sort((a,b)=>a.y-b.y); const n=sh.length, tot=sh[n-1].y+sh[n-1].h-sh[0].y, sum=sh.reduce((t,s)=>t+s.h,0), g=(tot-sum)/(n-1);
+  for (let i=1;i<n-1;i++) sh[i].y = r2(sh[i-1].y+sh[i-1].h+g); });
+A.distH  = () => alignOp(sh=>{ sh.sort((a,b)=>a.x-b.x); const n=sh.length, tot=sh[n-1].x+sh[n-1].w-sh[0].x, sum=sh.reduce((t,s)=>t+s.w,0), g=(tot-sum)/(n-1);
+  for (let i=1;i<n-1;i++) sh[i].x = r2(sh[i-1].x+sh[i-1].w+g); });
+
+A.undo = undo; A.redo = redo;
+A.del = () => {
+  if (!sel.length) return;
+  mutate(()=>{
+    const ids = new Set(sel);
+    S.shapes = S.shapes.filter(s=>!ids.has(s.id));
+    S.conns  = S.conns.filter(c=>!ids.has(c.id) && !ids.has(c.from) && !ids.has(c.to));
+    S.lines  = S.lines.filter(l=>!ids.has(l.id));
+    sel = [];
+  });
+};
+A.selAll = () => setSel([...S.shapes, ...S.conns, ...S.lines].map(o=>o.id));
+A.front = () => { const ids=new Set(sel); if(!ids.size) return; mutate(()=>{ S.shapes=[...S.shapes.filter(s=>!ids.has(s.id)), ...S.shapes.filter(s=>ids.has(s.id))]; }, true); };
+A.back  = () => { const ids=new Set(sel); if(!ids.size) return; mutate(()=>{ S.shapes=[...S.shapes.filter(s=>ids.has(s.id)), ...S.shapes.filter(s=>!ids.has(s.id))]; }, true); };
+
+function copySel(){
+  const ids = new Set(sel);
+  const shapes = S.shapes.filter(s=>ids.has(s.id));
+  const sids = new Set(shapes.map(s=>s.id));
+  if (!shapes.length && !selLines().length) return false;
+  clip = JSON.parse(JSON.stringify({
+    shapes, lines: S.lines.filter(l=>ids.has(l.id)),
+    conns: S.conns.filter(c=>sids.has(c.from) && sids.has(c.to)),
+  }));
+  pasteN = 0; return true;
+}
+function paste(){
+  if (!clip) return;
+  pasteN++;
+  const d = 10*pasteN;
+  mutate(()=>{
+    const map = {}, ns = [];
+    for (const s of clip.shapes){ const n = Object.assign({}, s, {id:uid(), x:s.x+d, y:s.y+d}); map[s.id]=n.id; S.shapes.push(n); ns.push(n.id); }
+    for (const c of clip.conns){ const n = Object.assign({}, c, {id:uid(), from:map[c.from], to:map[c.to]}); S.conns.push(n); }
+    for (const l of clip.lines){ const n = Object.assign({}, l, {id:uid(), x1:l.x1+d, y1:l.y1+d, x2:l.x2+d, y2:l.y2+d}); S.lines.push(n); ns.push(n.id); }
+    sel = ns;
+  });
+}
+A.dup = () => { if (copySel()) paste(); else toast('複製する図形を選択してください'); };
+
+A.addPage = () => mutate(()=>{ S.pages.push({heading:''}); toast(`${S.pages.length}ページ目を追加しました`); });
+A.delPage = () => {
+  if (S.pages.length<=1) return toast('ページは1つ以上必要です');
+  const i = S.pages.length-1, top = pageTop(i);
+  const inPage = S.shapes.filter(s=>s.y+s.h/2 >= top - GAP/2);
+  if (inPage.length && !confirm(`最後のページにある図形 ${inPage.length} 個も削除されます。よろしいですか？`)) return;
+  mutate(()=>{
+    const ids = new Set(inPage.map(s=>s.id));
+    S.shapes = S.shapes.filter(s=>!ids.has(s.id));
+    S.conns  = S.conns.filter(c=>!ids.has(c.from)&&!ids.has(c.to));
+    S.lines  = S.lines.filter(l=>Math.min(l.y1,l.y2) < top - GAP/2);
+    S.pages.pop(); sel = [];
+  });
+};
+
+A.newDoc = () => { if (!confirm('今の図を消して新しく作りますか？（保存していない内容は失われます）')) return; pushUndo(); const keep = ST(); const d = blankDoc(); d.settings = keep; S = d; sel=[]; insertPt={x:70,y:90}; syncControls(); changed(); };
+A.loadSample = () => { if (S.shapes.length && !confirm('サンプルを読み込みます。今の図は消えます（「戻す」で元に戻せます）。よろしいですか？')) return; pushUndo(); S = normalizeDoc(sampleDoc()); sel=[]; syncControls(); changed(); };
+A.saveFile = () => {
+  const blob = new Blob([JSON.stringify({app:'flow-editor', version:1, doc:S}, null, 1)], {type:'application/json'});
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = (S.title || 'フローチャート').replace(/[\\/:*?"<>|]/g,'_') + '.json';
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(()=>URL.revokeObjectURL(a.href), 2000);
+  toast('作業ファイルを保存しました');
+};
+A.openFile = () => $('#fileIn').click();
+$('#fileIn').addEventListener('change', e=>{
+  const f = e.target.files[0]; if (!f) return;
+  const rd = new FileReader();
+  rd.onload = () => {
+    try {
+      const j = JSON.parse(rd.result);
+      const d = j.doc || j;
+      if (!Array.isArray(d.shapes)) throw 0;
+      setDoc(d);
+      if (!d.title) { S.title = f.name.replace(/\.json$/i,''); syncControls(); }
+      toast('読み込みました');
+    } catch(err){ toast('このファイルは読み込めません'); }
+  };
+  rd.readAsText(f, 'utf-8'); e.target.value = '';
+});
+A.help = () => $('#mHelp').classList.add('show');
+A.printPdf = () => {
+  commitEdit();
+  let skip = false; try { skip = localStorage.getItem(LS_TIP)==='1'; } catch(e){}
+  if (skip) doPrint(); else $('#mPrint').classList.add('show');
+};
+function buildPrint(){
+  const body = contentSVG(true);
+  $('#printArea').innerHTML = S.pages.map((p,i)=>
+    `<div class="pp"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 ${r2(pageTop(i))} ${PW} ${PH}" preserveAspectRatio="xMidYMin meet">${body}</svg></div>`).join('');
+}
+function doPrint(){
+  buildPrint();
+  const t = document.title; document.title = S.title || 'フローチャート';
+  setTimeout(()=>{ window.print(); document.title = t; }, 50);
+}
+$('#goPrint').onclick = () => {
+  try { if ($('#chkNoPrintTip').checked) localStorage.setItem(LS_TIP,'1'); } catch(e){}
+  $('#mPrint').classList.remove('show'); doPrint();
+};
+document.querySelectorAll('.modal').forEach(m=>{
+  m.addEventListener('click', e=>{ if (e.target===m || e.target.hasAttribute('data-close')) m.classList.remove('show'); });
+});
+
+/* ================= ボタン接続 ================= */
+document.addEventListener('click', e=>{
+  const b = e.target.closest('[data-act]'); if (!b) return;
+  const fn = A[b.dataset.act]; if (fn){ commitEdit(); fn(); }
+});
+function buildPresetBtns(){
+  $('#presetBtns').innerHTML = ST().presets.map(p=>
+    `<button class="rb" data-preset="${p.key}" title="選択図形を「${esc(p.label)}」の色にする"><span class="sw" style="background:${p.color}"></span>${esc(p.label)}</button>`).join('')
+    + `<button class="rb" data-preset="" title="塗り色を白に戻す"><span class="sw" style="background:#fff"></span>色なし</button>`;
+}
+$('#presetBtns').addEventListener('click', e=>{ const b=e.target.closest('[data-preset]'); if (b){ commitEdit(); applyPreset(b.dataset.preset); } });
+function syncControls(){
+  $('#docTitle').value = S.title || '';
+  $('#chkGrid').checked = ST().showGrid;
+  $('#chkSnap').checked = ST().snap;
+  $('#gridInput').value = ST().grid;
+  $('#zoomSel').value = String(zoom);
+  buildPresetBtns();
+}
+$('#docTitle').addEventListener('change', e=>{ S.title = e.target.value.trim() || 'フローチャート'; changed(true); });
+$('#chkGrid').addEventListener('change', e=>{ ST().showGrid = e.target.checked; changed(true); });
+$('#chkSnap').addEventListener('change', e=>{ ST().snap = e.target.checked; changed(true); });
+$('#gridInput').addEventListener('change', e=>{ const v=parseFloat(e.target.value); if (v>=1){ ST().grid=v; changed(true);} });
+$('#zoomSel').addEventListener('change', e=>{ setZoom(parseFloat(e.target.value)); });
+function setZoom(z){ commitEdit(); zoom = Math.max(0.25, Math.min(3, z)); const o=[...$('#zoomSel').options].find(o=>+o.value===zoom); if(!o){ const n=new Option(Math.round(zoom*100)+'%', zoom); $('#zoomSel').add(n);} $('#zoomSel').value=String(zoom); render(); }
+$('#stage').addEventListener('wheel', e=>{
+  if (!e.ctrlKey) return; e.preventDefault();
+  setZoom(Math.round((zoom * (e.deltaY<0 ? 1.1 : 1/1.1))*100)/100);
+}, {passive:false});
+
+/* ================= マウス操作 ================= */
+function svgPt(e){
+  const p = cv.createSVGPoint(); p.x = e.clientX; p.y = e.clientY;
+  return p.matrixTransform(cv.getScreenCTM().inverse());
+}
+let lastDown = {id:null, t:0, x:0, y:0};
+function bandRect(){ const a=drag.p0, b=drag.p; return {x:Math.min(a.x,b.x), y:Math.min(a.y,b.y), w:Math.abs(a.x-b.x), h:Math.abs(a.y-b.y)}; }
+function constrain(a, b){
+  const dx=b.x-a.x, dy=b.y-a.y, ang=Math.round(Math.atan2(dy,dx)/(Math.PI/4))*(Math.PI/4), len=Math.hypot(dx,dy);
+  return {x:r2(a.x+len*Math.cos(ang)), y:r2(a.y+len*Math.sin(ang))};
+}
+
+cv.addEventListener('pointerdown', e=>{
+  if (e.button !== 0) return;
+  commitEdit();
+  const p = svgPt(e);
+  const snap0 = snapshot();
+  cv.setPointerCapture(e.pointerId);
+
+  if (mode === 'line'){
+    const a = {x:snapV(p.x,e.altKey), y:snapV(p.y,e.altKey)};
+    const st = ST().line;
+    const l = {id:uid(), x1:a.x, y1:a.y, x2:a.x, y2:a.y, color:st.color, sw:st.sw, dash:st.dash, arrowEnd:false, arrowStart:false, label:''};
+    S.lines.push(l); sel = [l.id];
+    drag = {type:'newline', l, snap0};
+    render(); return;
+  }
+  const hEl = e.target.closest('[data-handle]');
+  if (hEl){
+    const h = hEl.dataset.handle;
+    const id = sel[0];
+    if (h === 'cmid'){ drag = {type:'connMid', id, snap0}; return; }
+    const s = findShape(id), l = findLine(id);
+    drag = {type: s ? 'resize' : 'lineEnd', h, id, orig: JSON.parse(JSON.stringify(s||l)), snap0};
+    return;
+  }
+  const gEl = e.target.closest('[data-id]');
+  const now = performance.now();
+  const isDbl = gEl && lastDown.id === gEl.dataset.id && now - lastDown.t < 450 && Math.hypot(e.clientX-lastDown.x, e.clientY-lastDown.y) < 6;
+  lastDown = {id: gEl ? gEl.dataset.id : null, t: isDbl ? 0 : now, x:e.clientX, y:e.clientY};
+  if (isDbl){
+    const hitId = gEl.dataset.id;
+    const hitShape = findShape(hitId);
+    const hitEdge = findConn(hitId) || findLine(hitId);
+    if ((hitShape && hitShape.kind !== 'legend') || hitEdge){
+      e.preventDefault();
+      try { cv.releasePointerCapture(e.pointerId); } catch(_){}
+      setTimeout(()=>startEdit(hitId), 0);
+      return;
+    }
+  }
+  if (gEl){
+    const id = gEl.dataset.id;
+    const multi = e.shiftKey || e.ctrlKey || e.metaKey;
+    let toggledOff = false;
+    if (multi){
+      if (sel.includes(id)){ sel = sel.filter(x=>x!==id); toggledOff = true; }
+      else sel = [...sel, id];
+    } else if (!sel.includes(id)) sel = [id];
+    const origS = {}, origL = {};
+    for (const s of selShapes()) origS[s.id] = {x:s.x, y:s.y};
+    for (const l of selLines()) origL[l.id] = {x1:l.x1,y1:l.y1,x2:l.x2,y2:l.y2};
+    drag = {type:'move', id, p0:p, origS, origL, moved:false, snap0, multi, toggledOff};
+    render(); buildPanel();
+    return;
+  }
+  // 空き領域
+  if (!(e.shiftKey||e.ctrlKey||e.metaKey)) sel = [];
+  insertPt = {x:snapV(p.x,e.altKey), y:snapV(p.y,e.altKey)};
+  drag = {type:'band', p0:p, p, base:[...sel]};
+  render(); buildPanel();
+});
+
+cv.addEventListener('pointermove', e=>{
+  const p = svgPt(e);
+  $('#stPos').textContent = `X ${p.x.toFixed(0)}  Y ${(p.y - pageTop(pageOf(p.y))).toFixed(0)} pt（${pageOf(p.y)+1}ページ）`;
+  if (!drag) return;
+  const alt = e.altKey;
+  if (drag.type === 'move'){
+    let dx = p.x - drag.p0.x, dy = p.y - drag.p0.y;
+    if (!drag.moved && Math.hypot(dx,dy)*ppt() < 3) return;
+    drag.moved = true;
+    const prim = drag.origS[drag.id] || (drag.origL[drag.id] && {x:drag.origL[drag.id].x1, y:drag.origL[drag.id].y1});
+    if (prim){ dx = snapV(prim.x+dx, alt) - prim.x; dy = snapV(prim.y+dy, alt) - prim.y; }
+    for (const [id,o] of Object.entries(drag.origS)){ const s=findShape(id); s.x=r2(o.x+dx); s.y=r2(o.y+dy); }
+    for (const [id,o] of Object.entries(drag.origL)){ const l=findLine(id); l.x1=r2(o.x1+dx); l.y1=r2(o.y1+dy); l.x2=r2(o.x2+dx); l.y2=r2(o.y2+dy); }
+    render();
+  } else if (drag.type === 'resize'){
+    const s = findShape(drag.id), o = drag.orig, h = drag.h, MIN = 10;
+    const px = snapV(p.x, alt), py = snapV(p.y, alt);
+    let x1=o.x, y1=o.y, x2=o.x+o.w, y2=o.y+o.h;
+    if (h.includes('w')) x1 = Math.min(px, x2-MIN);
+    if (h.includes('e')) x2 = Math.max(px, x1+MIN);
+    if (h.includes('n')) y1 = Math.min(py, y2-MIN);
+    if (h.includes('s')) y2 = Math.max(py, y1+MIN);
+    Object.assign(s, {x:r2(x1), y:r2(y1), w:r2(x2-x1), h:r2(y2-y1)});
+    render();
+  } else if (drag.type === 'lineEnd' || drag.type === 'newline'){
+    const l = drag.type==='newline' ? drag.l : findLine(drag.id);
+    const end = drag.type==='newline' ? 'p2' : drag.h;
+    const fixed = end==='p1' ? {x:l.x2,y:l.y2} : {x:l.x1,y:l.y1};
+    let q = {x:snapV(p.x,alt), y:snapV(p.y,alt)};
+    if (e.shiftKey) q = constrain(fixed, {x:p.x, y:p.y});
+    if (end==='p1'){ l.x1=q.x; l.y1=q.y; } else { l.x2=q.x; l.y2=q.y; }
+    render();
+  } else if (drag.type === 'connMid'){
+    const c = findConn(drag.id), G = c && connGeom(c); if (!G) return;
+    const {A, B, fs, ts, p1, p2} = G;
+    const px = snapV(p.x, alt), py = snapV(p.y, alt);
+    if (fs === ts){
+      let v;
+      if (fs==='right')       v = px - Math.max(A.x+A.w, B.x+B.w);
+      else if (fs==='left')   v = Math.min(A.x, B.x) - px;
+      else if (fs==='bottom') v = py - Math.max(A.y+A.h, B.y+B.h);
+      else                    v = Math.min(A.y, B.y) - py;
+      c.off = r2(Math.max(2, v));
+    } else if (isH(fs) && isH(ts)) c.mo = r2(px - (p1.x+p2.x)/2);
+    else if (!isH(fs) && !isH(ts)) c.mo = r2(py - (p1.y+p2.y)/2);
+    $('#stPos').textContent = fs===ts ? `戻り幅 ${c.off} pt` : `折れ位置 ${c.mo>0?'+':''}${c.mo} pt`;
+    render();
+  } else if (drag.type === 'band'){
+    drag.p = p; redrawOverlay();
+  }
+});
+
+cv.addEventListener('pointerup', e=>{
+  if (!drag) return;
+  const d = drag; drag = null;
+  if (d.type === 'band'){
+    const b = {x:Math.min(d.p0.x,d.p.x), y:Math.min(d.p0.y,d.p.y), w:Math.abs(d.p0.x-d.p.x), h:Math.abs(d.p0.y-d.p.y)};
+    if (b.w*ppt() > 3 || b.h*ppt() > 3){
+      const inB = (x,y)=> x>=b.x && x<=b.x+b.w && y>=b.y && y<=b.y+b.h;
+      const ids = [...d.base];
+      for (const s of S.shapes) if (inB(s.x,s.y) && inB(s.x+s.w,s.y+s.h) && !ids.includes(s.id)) ids.push(s.id);
+      for (const l of S.lines) if (inB(l.x1,l.y1) && inB(l.x2,l.y2) && !ids.includes(l.id)) ids.push(l.id);
+      const set = new Set(ids);
+      for (const c of S.conns) if (set.has(c.from) && set.has(c.to) && !set.has(c.id)) ids.push(c.id);
+      sel = ids;
+    }
+    render(); buildPanel(); return;
+  }
+  if (d.type === 'move'){
+    if (d.moved){ pushUndo(d.snap0); changed(); }
+    else if (!d.multi && sel.length > 1){ sel = [d.id]; render(); buildPanel(); }
+    return;
+  }
+  if (d.type === 'newline'){
+    const l = d.l;
+    if (Math.hypot(l.x2-l.x1, l.y2-l.y1) < 2){ S.lines = S.lines.filter(x=>x!==l); sel = []; render(); buildPanel(); return; }
+    pushUndo(d.snap0); changed(); return;
+  }
+  if (snapshot() !== d.snap0){ pushUndo(d.snap0); changed(); }
+});
+
+
+/* ================= 文字の直接編集（図形＆矢印ラベル） ================= */
+const editBox = document.createElement('textarea');
+editBox.id = 'editBox'; editBox.spellcheck = false;
+$('#stageInner').appendChild(editBox); editBox.style.display = 'none';
+function startEdit(id){
+  const s = findShape(id);
+  const edge = !s ? (findConn(id) || findLine(id)) : null;
+  if (!s && !edge) return;
+
+  editing = id; sel = [id]; render(); buildPanel();
+  const k = ppt();
+  const st = editBox.style;
+  const rc = cv.getBoundingClientRect(), ri = $('#stageInner').getBoundingClientRect();
+  st.display = 'block';
+
+  if (s){
+    st.left = (rc.left - ri.left + s.x*k) + 'px';
+    st.top  = (rc.top  - ri.top  + s.y*k) + 'px';
+    st.width  = Math.max(80, s.w*k) + 'px';
+    st.height = Math.max(36, s.h*k) + 'px';
+    st.font = `${s.bold?'bold ':''}${s.size*k}px ${fontStack(s.font)}`;
+    st.lineHeight = '1.3';
+    st.padding = (PAD*k) + 'px';
+    st.textAlign = s.kind==='diamond' ? 'center' : s.align;
+    editBox.value = s.text || '';
+    editBox.dataset.orig = s.text || '';
+    editBox.focus();
+    editBox.select();
+    growEdit();
+  } else {
+    const pts = findConn(id) ? routePts(edge) : [{x:edge.x1,y:edge.y1},{x:edge.x2,y:edge.y2}];
+    const pos = edgeLabelPos(pts) || {x:100,y:100};
+    const sz = edge.labelSize || Math.max(8, r2(ST().size - 1.5));
+    const fnt = edge.labelFont || ST().font;
+    const ew = 96, eh = 26;
+    const cx = pos.x + (+edge.lx||0), cy = pos.y + (+edge.ly||0);
+    st.left = (rc.left - ri.left + (cx - ew/2)*k) + 'px';
+    st.top  = (rc.top  - ri.top  + (cy - eh/2)*k) + 'px';
+    st.width  = (ew*k) + 'px';
+    st.height = (eh*k) + 'px';
+    st.font = `${sz*k}px ${fontStack(fnt)}`;
+    st.lineHeight = '1.25';
+    st.padding = (3*k) + 'px';
+    st.textAlign = 'center';
+    editBox.value = edge.label || '';
+    editBox.dataset.orig = edge.label || '';
+    editBox.focus();
+    editBox.select();
+  }
+}
+function growEdit(){
+  const s = findShape(editing); if (!s) return;
+  const k = ppt();
+  const maxW = s.kind==='diamond' ? s.w*0.66 - PAD*2 : s.w - PAD*2;
+  const tot = wrapText(editBox.value, s, maxW).length * s.size*1.3;
+  const padT = s.valign==='top' ? PAD : Math.max(PAD, (s.h - tot)/2);
+  editBox.style.paddingTop = (padT*k) + 'px';
+  editBox.style.height = 'auto';
+  editBox.style.height = Math.max(s.h*k, editBox.scrollHeight + 2) + 'px';
+}
+editBox.addEventListener('input', growEdit);
+function commitEdit(cancel){
+  if (!editing) return;
+  const id = editing; editing = null;
+  editBox.style.display = 'none';
+  const s = findShape(id);
+  const edge = !s ? (findConn(id) || findLine(id)) : null;
+  const v = editBox.value;
+  if (cancel || v === editBox.dataset.orig) return;
+  if (s){
+    mutate(()=>{ s.text = v; fitShape(s); });
+  } else if (edge){
+    mutate(()=>{ edge.label = v; });
+  }
+}
+editBox.addEventListener('keydown', e=>{
+  e.stopPropagation();
+  if (e.key === 'Escape'){ e.preventDefault(); commitEdit(true); }
+  else if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)){ e.preventDefault(); commitEdit(); }
+});
+editBox.addEventListener('blur', ()=>commitEdit());
+
+/* ================= キーボード ================= */
+document.addEventListener('keydown', e=>{
+  const tag = (document.activeElement && document.activeElement.tagName) || '';
+  const inField = /INPUT|TEXTAREA|SELECT/.test(tag);
+  const ctrl = e.ctrlKey || e.metaKey;
+  if (ctrl && e.key.toLowerCase()==='s'){ e.preventDefault(); A.saveFile(); return; }
+  if (ctrl && e.key.toLowerCase()==='p'){ e.preventDefault(); A.printPdf(); return; }
+  if (inField) return;
+  const k = e.key;
+  if (ctrl && k.toLowerCase()==='z'){ e.preventDefault(); e.shiftKey ? redo() : undo(); return; }
+  if (ctrl && k.toLowerCase()==='y'){ e.preventDefault(); redo(); return; }
+  if (ctrl && k.toLowerCase()==='a'){ e.preventDefault(); A.selAll(); return; }
+  if (ctrl && k.toLowerCase()==='c'){ if (copySel()) toast('コピーしました'); return; }
+  if (ctrl && k.toLowerCase()==='x'){ if (copySel()) A.del(); return; }
+  if (ctrl && k.toLowerCase()==='v'){ paste(); return; }
+  if (ctrl && k.toLowerCase()==='d'){ e.preventDefault(); A.dup(); return; }
+  if (k==='Delete' || k==='Backspace'){ e.preventDefault(); A.del(); return; }
+  if (k==='Escape'){ if (mode==='line') A.drawLine(); else setSel([]); return; }
+  if (k==='F2' || k==='Enter'){
+    if (sel.length===1){
+      const s = findShape(sel[0]);
+      if ((s && s.kind!=='legend') || findConn(sel[0]) || findLine(sel[0])){
+        e.preventDefault(); startEdit(sel[0]);
+      }
+    }
+    return;
+  }
+  const mv = {ArrowLeft:[-1,0], ArrowRight:[1,0], ArrowUp:[0,-1], ArrowDown:[0,1]}[k];
+  if (mv && sel.length){
+    e.preventDefault();
+    const st = e.shiftKey ? 10 : 1;
+    const now = Date.now();
+    if (!keyMove.t || now - keyMove.t > 600) pushUndo();
+    keyMove.t = now;
+    for (const s of selShapes()){ s.x = r2(s.x+mv[0]*st); s.y = r2(s.y+mv[1]*st); }
+    for (const l of selLines()){ l.x1=r2(l.x1+mv[0]*st); l.x2=r2(l.x2+mv[0]*st); l.y1=r2(l.y1+mv[1]*st); l.y2=r2(l.y2+mv[1]*st); }
+    changed();
+  }
+});
+const keyMove = {t:0};
+document.addEventListener('paste', e=>{ /* システムのクリップボード貼り付けは使わない */ });
+
+/* ================= 右パネル ================= */
+const panel = $('#panel');
+let pendingSnap = null, snapUsed = false;
+panel.addEventListener('focusin', ()=>{ pendingSnap = snapshot(); snapUsed = false; });
+function panelChange(fn){
+  if (!snapUsed){ pushUndo(pendingSnap || snapshot()); snapUsed = true; }
+  fn(); changed(true);
+}
+function same(arr, key){ if (!arr.length) return ''; const v = arr[0][key]; return arr.every(o=>o[key]===v) ? v : ''; }
+function fontOptions(){ return FONTS.map(f=>`<option value="${esc(f[0])}">`).join(''); }
+function sizeOptions(){ return SIZES.map(v=>`<option value="${v}">`).join(''); }
+function seg(name, cur, opts){
+  return `<span class="seg" data-seg="${name}">` + opts.map(([v,l])=>`<button type="button" data-v="${v}" class="${String(cur)===String(v)?'on':''}">${l}</button>`).join('') + '</span>';
+}
+const dashOpts = [['solid','実線'],['dash','破線'],['dot','点線']];
+const QUICK_LABELS = ['Yes','No','承認','承諾','不合格・是正','再提出'];
+
+function labelEditorHTML(arr, prefix){
+  const curVal = arr.length===1 ? (arr[0].label||'') : same(arr,'label');
+  const curSz  = same(arr,'labelSize') || Math.max(8, r2(ST().size - 1.5));
+  const curOx  = arr.length===1 ? (arr[0].lx||0) : (same(arr,'lx')!==''?same(arr,'lx'):0);
+  const curOy  = arr.length===1 ? (arr[0].ly||0) : (same(arr,'ly')!==''?same(arr,'ly'):0);
+  return `
+    <div class="row"><label>ラベル</label><input type="text" data-${prefix}="label" value="${esc(curVal)}" placeholder="例）Yes / No / 不合格"></div>
+    <div class="qchips">${QUICK_LABELS.map(t=>`<button type="button" data-qlabel="${esc(t)}" data-qtarget="${prefix}">${esc(t)}</button>`).join('')}<button type="button" data-qlabel="" data-qtarget="${prefix}">消去</button></div>
+    <div class="row"><label>文字サイズ</label><input type="number" data-${prefix}="labelSize" value="${curSz}" step="0.5" min="5" class="mini" list="sizeList"> pt
+      <label class="chk"><input type="checkbox" data-${prefix}="labelBg" ${arr.every(o=>o.labelBg!==false)?'checked':''}>白背景枠</label></div>
+    <div class="row"><label>位置微調整</label>X <input type="number" data-${prefix}="lx" value="${curOx}" step="1" class="mini"> Y <input type="number" data-${prefix}="ly" value="${curOy}" step="1" class="mini"></div>
+  `;
+}
+
+function presetEditor(){
+  let h = '';
+  ST().presets.forEach((p,i)=>{ h += `<div class="row"><input type="color" data-preset-color="${i}" value="${p.color}"><input type="text" data-preset-label="${i}" value="${esc(p.label)}"><button class="pbtn" data-preset-del="${i}" title="この区分を削除">×</button></div>`; });
+  h += `<div class="row"><button class="pbtn addPreset">＋ 区分を追加</button></div>`;
+  h += `<div class="hint">追加した区分はツールバーの「確認区分」にボタンとして出ます。</div>`;
+  return h;
+}
+const NEW_COLORS = ['#FFC000','#FF99CC','#B4A7D6','#F4B183','#BFBFBF','#00B050','#FF0000'];
+function addPreset(){
+  mutate(()=>{
+    const used = new Set(ST().presets.map(p=>p.color.toUpperCase()));
+    const color = NEW_COLORS.find(c=>!used.has(c)) || '#FFC000';
+    const p = {key:uid(), label:'新しい区分', color};
+    ST().presets.push(p);
+    selShapes().forEach(s=>{ if (s.kind==='legend' && Array.isArray(s.keys)) s.keys.push(p.key); });
+  });
+  buildPresetBtns();
+  setTimeout(()=>{ const ins = panel.querySelectorAll('[data-preset-label]'); const last = ins[ins.length-1]; if (last){ last.focus(); last.select(); } }, 0);
+}
+function delPreset(i){
+  mutate(()=>{
+    const p = ST().presets[i]; if (!p) return;
+    ST().presets.splice(i,1);
+    S.shapes.forEach(s=>{ if (s.preset===p.key) s.preset = null; if (Array.isArray(s.keys)) s.keys = s.keys.filter(k=>k!==p.key); });
+  });
+  buildPresetBtns();
+}
+function buildPanel(){
+  const shapes = selShapes(), conns = selConns(), lines = selLines();
+  let h = '';
+  if (!sel.length){
+    const st = ST();
+    h += `<h3>ページ</h3>`;
+    S.pages.forEach((p,i)=>{ h += `<div class="row"><label>${i+1}ページ見出し</label><input type="text" data-page="${i}" value="${esc(p.heading||'')}" placeholder="例）7.4 施工方法（作業フローチャート）"></div>`; });
+    h += `<div class="row"><label>見出しの大きさ</label><input type="number" data-doc="headSize" value="${st.headSize}" step="0.5" min="6" list="sizeList"> pt</div>`;
+    h += `<div class="row"><label>ページ番号</label><label class="chk"><input type="checkbox" data-doc="pageNum" ${st.pageNum?'checked':''}>表示</label></div>`;
+    h += `<div class="row"><label>開始番号</label><input type="number" data-doc="pageStart" value="${st.pageStart}" step="1" class="mini"></div>`;
+    h += `<div class="row"><label>書式</label><input type="text" data-doc="pageFmt" value="${esc(st.pageFmt)}"></div>`;
+    h += `<div class="hint">{n} が番号になります。例：「- {n} -」「{n}」</div>`;
+
+    h += `<h3>確認区分（凡例）</h3>`;
+    h += presetEditor();
+
+    h += `<h3>文字（新しく作る図形）</h3>`;
+    h += `<div class="row"><label>フォント</label><input type="text" data-doc="font" value="${esc(st.font)}" list="fontList"></div>`;
+    h += `<div class="row"><label>文字サイズ</label><input type="number" data-doc="size" value="${st.size}" step="0.5" min="5" list="sizeList"> pt</div>`;
+    h += `<div class="row"><button class="pbtn" id="applyFontAll">このフォントを全図形・見出しに適用</button></div>`;
+
+    h += `<h3>自動配置の間隔</h3>`;
+    h += `<div class="row"><label>縦（下へ）</label><input type="number" data-doc="gapV" value="${st.gapV}" step="1" min="0" class="mini"> pt</div>`;
+    h += `<div class="row"><label>横（左右へ）</label><input type="number" data-doc="gapH" value="${st.gapH}" step="1" min="0" class="mini"> pt</div>`;
+    h += `<p class="hint" style="margin-top:14px">図形や矢印をクリックすると、ここに文字・ラベル・色・位置などの設定が表示されます。</p>`;
+  }
+
+  if (shapes.length){
+    const n = shapes.length;
+    h += `<h3>図形（${n}個）</h3>`;
+    if (n===1 && shapes[0].kind==='legend'){
+      const L = shapes[0], pick = Array.isArray(L.keys);
+      h += `<div class="row"><label>見出し</label><input type="text" data-lg="title" value="${esc(L.title==null?'凡例':L.title)}"></div>`;
+      h += `<div class="row"><label>表示する区分</label>${seg('lg-mode', pick?'pick':'auto', [['auto','自動'],['pick','選ぶ']])}</div>`;
+      if (pick) h += ST().presets.map(p=>`<div class="row"><label></label><label class="chk"><input type="checkbox" data-lgkey="${p.key}" ${L.keys.includes(p.key)?'checked':''}><span class="sw" style="background:${p.color}"></span>${esc(p.label)}</label></div>`).join('');
+      else h += `<div class="hint">自動：このページで使った区分だけを表示します（未使用なら全区分）。</div>`;
+      h += `<h3>区分の編集</h3>` + presetEditor();
+    }
+    if (n===1 && shapes[0].kind!=='legend')
+      h += `<div class="row"><textarea data-sp="text" placeholder="文字を入力（Enterで改行）">${esc(shapes[0].text||'')}</textarea></div>`;
+    h += `<div class="row"><label>フォント</label><input type="text" data-sp="font" value="${esc(same(shapes,'font'))}" placeholder="（複数）" list="fontList"></div>`;
+    h += `<div class="row"><label>文字サイズ</label><input type="number" data-sp="size" value="${same(shapes,'size')}" placeholder="（複数）" step="0.5" min="5" list="sizeList"> pt
+          <label class="chk"><input type="checkbox" data-sp="bold" ${shapes.every(s=>s.bold)?'checked':''}>太字</label></div>`;
+    h += `<div class="row"><label>文字の位置</label>${seg('align', same(shapes,'align'), [['left','左'],['center','中央'],['right','右']])}
+          ${seg('valign', same(shapes,'valign'), [['top','上'],['middle','中']])}</div>`;
+    h += `<div class="row"><label>文字色</label><input type="color" data-sp="color" value="${same(shapes,'color')||'#000000'}"></div>`;
+    const f0 = shapes[0].fill;
+    h += `<div class="row"><label>塗り</label><input type="color" data-sp="fill" value="${(f0&&f0!=='none')?f0:'#ffffff'}">
+          <label class="chk"><input type="checkbox" data-sp="nofill" ${shapes.every(s=>!s.fill||s.fill==='none')?'checked':''}>なし</label></div>`;
+    const s0 = shapes[0].stroke;
+    h += `<div class="row"><label>枠線</label><input type="color" data-sp="stroke" value="${(s0&&s0!=='none')?s0:'#000000'}">
+          <label class="chk"><input type="checkbox" data-sp="nostroke" ${shapes.every(s=>!s.stroke||s.stroke==='none')?'checked':''}>なし</label>
+          <input type="number" data-sp="sw" value="${same(shapes,'sw')}" step="0.25" min="0" class="mini" title="線の太さ(pt)"> pt</div>`;
+    h += `<div class="row"><label>線の種類</label>${seg('dash', same(shapes,'dash'), dashOpts)}</div>`;
+    h += `<div class="row"><label>影</label><label class="chk"><input type="checkbox" data-sp="shadow" ${shapes.every(s=>s.shadow)?'checked':''}>影をつける</label></div>`;
+    h += `<h3>位置・サイズ（pt）</h3>`;
+    const pg = n===1 ? pageOf(shapes[0].y+shapes[0].h/2) : null;
+    h += `<div class="row"><label>X / Y</label><input type="number" data-sp="x" value="${n===1?shapes[0].x:''}" placeholder="—" step="1">
+          <input type="number" data-sp="y" value="${n===1?r2(shapes[0].y-pageTop(pg)):''}" placeholder="—" step="1"></div>`;
+    h += `<div class="row"><label>幅 / 高さ</label><input type="number" data-sp="w" value="${same(shapes,'w')}" placeholder="（複数）" step="1" min="10">
+          <input type="number" data-sp="h" value="${same(shapes,'h')}" placeholder="（複数）" step="1" min="10"></div>`;
+    if (n>1) h += `<div class="hint">幅・高さに数値を入れると、選択中の図形すべてが同じサイズになります。X・Yも同様です。</div>`;
+  }
+
+  if (conns.length){
+    h += `<h3>矢印（${conns.length}本）</h3>`;
+    h += labelEditorHTML(conns, 'cp');
+    const sideOpts = [['auto','自動'],['top','上'],['right','右'],['bottom','下'],['left','左']];
+    h += `<div class="row"><label>線の形</label>${seg('c-route', same(conns,'route'), [['straight','直線'],['elbow','カギ線']])}</div>`;
+    h += `<div class="row"><label>出る辺</label><select data-cp="fs">${sideOpts.map(([v,l])=>`<option value="${v}" ${same(conns,'fs')===v?'selected':''}>${l}</option>`).join('')}</select></div>`;
+    h += `<div class="row"><label>入る辺</label><select data-cp="ts">${sideOpts.map(([v,l])=>`<option value="${v}" ${same(conns,'ts')===v?'selected':''}>${l}</option>`).join('')}</select></div>`;
+    h += `<div class="row"><label>戻り幅</label><input type="number" data-cp="off" value="${same(conns,'off')}" step="1" min="2" class="mini"> pt</div>`;
+    h += `<div class="row"><label>色・太さ</label><input type="color" data-cp="color" value="${conns[0].color}"><input type="number" data-cp="sw" value="${same(conns,'sw')}" step="0.25" min="0.25" class="mini"> pt</div>`;
+    h += `<div class="row"><label>線の種類</label>${seg('c-dash', same(conns,'dash'), dashOpts)}</div>`;
+    h += `<div class="row"><label>矢じり</label><label class="chk"><input type="checkbox" data-cp="arrowEnd" ${conns.every(c=>c.arrowEnd)?'checked':''}>終点</label>
+          <label class="chk"><input type="checkbox" data-cp="arrowStart" ${conns.every(c=>c.arrowStart)?'checked':''}>始点</label></div>`;
+    h += `<div class="row"><button class="pbtn" id="flipConn">向きを反対にする</button> <button class="pbtn" id="resetMid">折れ位置を中央に</button></div>`;
+    h += `<div class="hint">矢印をダブルクリックでもラベルを入力できます。カギ線・戻り矢印は<b style="color:#b07d00">黄色の□</b>をドラッグで折れ位置を調整できます。</div>`;
+  }
+
+  if (lines.length){
+    h += `<h3>線（${lines.length}本）</h3>`;
+    h += labelEditorHTML(lines, 'lp');
+    h += `<div class="row"><label>色・太さ</label><input type="color" data-lp="color" value="${lines[0].color}"><input type="number" data-lp="sw" value="${same(lines,'sw')}" step="0.25" min="0.25" class="mini"> pt</div>`;
+    h += `<div class="row"><label>線の種類</label>${seg('l-dash', same(lines,'dash'), dashOpts)}</div>`;
+    h += `<div class="row"><label>矢じり</label><label class="chk"><input type="checkbox" data-lp="arrowEnd" ${lines.every(l=>l.arrowEnd)?'checked':''}>終点</label>
+          <label class="chk"><input type="checkbox" data-lp="arrowStart" ${lines.every(l=>l.arrowStart)?'checked':''}>始点</label></div>`;
+    h += `<div class="hint">ここで変えた色・太さ・種類は、次に引く線にも使われます。</div>`;
+  }
+  h += `<datalist id="fontList">${fontOptions()}</datalist><datalist id="sizeList">${sizeOptions()}</datalist>`;
+  panel.innerHTML = h;
+  const af = $('#applyFontAll');
+  if (af) af.onclick = () => mutate(()=>{ S.shapes.forEach(s=>s.font = ST().font); toast('全図形のフォントを変更しました'); }, true);
+  const fc = $('#flipConn');
+  const rm = $('#resetMid');
+  if (rm) rm.onclick = () => mutate(()=>{ selConns().forEach(c=>{ c.mo = 0; }); });
+  if (fc) fc.onclick = () => mutate(()=>{ selConns().forEach(c=>{ [c.from,c.to]=[c.to,c.from]; [c.fs,c.ts]=[c.ts,c.fs]; }); });
+}
+
+function onPanelInput(e){
+  const t = e.target;
+  const isText = t.tagName==='TEXTAREA' || (t.type==='text');
+  if (e.type==='input' && !isText) return;
+  const num = v => { const n = parseFloat(v); return isNaN(n) ? null : n; };
+
+  if (t.dataset.page != null){ panelChange(()=>{ S.pages[+t.dataset.page].heading = t.value; }); return; }
+  if (t.dataset.doc){
+    const k = t.dataset.doc;
+    panelChange(()=>{
+      if (t.type==='checkbox') ST()[k] = t.checked;
+      else if (t.type==='number'){ const v=num(t.value); if (v!=null) ST()[k]=v; }
+      else ST()[k] = t.value;
+    }); return;
+  }
+  if (t.dataset.presetColor != null){ panelChange(()=>{ const p=ST().presets[+t.dataset.presetColor]; p.color=t.value; S.shapes.forEach(s=>{ if(s.preset===p.key) s.fill=p.color; }); }); buildPresetBtns(); return; }
+  if (t.dataset.presetLabel != null){ panelChange(()=>{ ST().presets[+t.dataset.presetLabel].label = t.value; }); buildPresetBtns(); return; }
+
+  if (t.dataset.lg){ panelChange(()=>{ selShapes().forEach(s=>{ if (s.kind==='legend') s.title = t.value; }); }); return; }
+  if (t.dataset.lgkey){
+    panelChange(()=>{ selShapes().forEach(s=>{ if (s.kind!=='legend') return;
+      const on = new Set(s.keys||[]); t.checked ? on.add(t.dataset.lgkey) : on.delete(t.dataset.lgkey);
+      s.keys = ST().presets.map(p=>p.key).filter(k=>on.has(k)); }); });
+    return;
+  }
+  if (t.dataset.sp){
+    const k = t.dataset.sp, sh = selShapes();
+    panelChange(()=>{
+      for (const s of sh){
+        switch(k){
+          case 'text': s.text = t.value; break;
+          case 'font': if (t.value.trim()) s.font = t.value.trim(); break;
+          case 'size': { const v=num(t.value); if (v>=4) s.size=v; break; }
+          case 'bold': s.bold = t.checked; break;
+          case 'shadow': s.shadow = t.checked; break;
+          case 'color': s.color = t.value; break;
+          case 'fill': s.fill = t.value; s.preset = (ST().presets.find(p=>p.color.toLowerCase()===t.value.toLowerCase())||{}).key || null; break;
+          case 'nofill': s.fill = t.checked ? 'none' : '#ffffff'; s.preset = null; break;
+          case 'stroke': s.stroke = t.value; break;
+          case 'nostroke': s.stroke = t.checked ? 'none' : '#000000'; break;
+          case 'sw': { const v=num(t.value); if (v!=null && v>=0) s.sw=v; break; }
+          case 'x': { const v=num(t.value); if (v!=null) s.x=v; break; }
+          case 'y': { const v=num(t.value); if (v!=null) s.y=r2(v + pageTop(pageOf(s.y+s.h/2))); break; }
+          case 'w': { const v=num(t.value); if (v>=10) s.w=v; break; }
+          case 'h': { const v=num(t.value); if (v>=10 && s.kind!=='legend') s.h=v; break; }
+        }
+        if (['text','font','size','bold','w'].includes(k)) fitShape(s);
+      }
+    });
+    if (t.type==='checkbox' && (k==='nofill'||k==='nostroke')) buildPanel();
+    return;
+  }
+  if (t.dataset.cp){
+    const k = t.dataset.cp;
+    panelChange(()=>{ for (const c of selConns()){
+      if (t.type==='checkbox') c[k] = t.checked;
+      else if (t.type==='number'){ const v=num(t.value); if (v!=null) c[k]=v; }
+      else c[k] = t.value;
+    }}); return;
+  }
+  if (t.dataset.lp){
+    const k = t.dataset.lp;
+    panelChange(()=>{ for (const l of selLines()){
+      if (t.type==='checkbox') l[k] = t.checked;
+      else if (t.type==='number'){ const v=num(t.value); if (v!=null) l[k]=v; }
+      else l[k] = t.value;
+      if (k==='color'||k==='sw') ST().line[k] = l[k];
+    }}); return;
+  }
+}
+panel.addEventListener('input', onPanelInput);
+panel.addEventListener('change', onPanelInput);
+panel.addEventListener('click', e=>{
+  if (e.target.closest('.addPreset')){ addPreset(); return; }
+  const del = e.target.closest('[data-preset-del]');
+  if (del){ delPreset(+del.dataset.presetDel); return; }
+  const qb = e.target.closest('[data-qlabel]');
+  if (qb){
+    const val = qb.dataset.qlabel;
+    const target = qb.dataset.qtarget;
+    mutate(()=>{
+      const arr = target==='cp' ? selConns() : selLines();
+      arr.forEach(o=>{ o.label = val; });
+    });
+    return;
+  }
+  const b = e.target.closest('.seg button'); if (!b) return;
+  const name = b.parentElement.dataset.seg, v = b.dataset.v;
+  pendingSnap = snapshot(); snapUsed = false;
+  panelChange(()=>{
+    if (name==='align' || name==='valign' || name==='dash') selShapes().forEach(s=>s[name]=v);
+    if (name==='c-route') selConns().forEach(c=>c.route=v);
+    if (name==='c-dash')  selConns().forEach(c=>c.dash=v);
+    if (name==='lg-mode') selShapes().forEach(s=>{ if (s.kind!=='legend') return;
+      if (v==='auto') delete s.keys; else if (!Array.isArray(s.keys)) s.keys = legendEntries(s).map(p=>p.key); });
+    if (name==='l-dash'){ selLines().forEach(l=>l.dash=v); ST().line.dash = v; }
+  });
+  buildPanel();
+});
+
+/* ================= サンプル ================= */
+function sampleDoc(){
+  const keep = S;
+  S = blankDoc();
+  S.title = '施工フローチャート';
+  S.settings.pageStart = 10;
+  S.pages = [{heading:'7.4 施工方法（作業フローチャート）'}, {heading:'7.5 施工方法（全体フローチャート）'}];
+  const st = S.settings;
+  // ---- 1ページ目：工程＋説明 ----
+  const X = 75, DX = 225, DW = 300;
+  let y = 80;
+  const section = (name)=>{ newShape('text', X-10, y, 140, 16, {text:name}); y += 20; };
+  const rows = (list)=>{
+    let prev = null;
+    for (const [p, d] of list){
+      const r = addRowAt(X, y, p, d, 110, DX, DW);
+      fitShape(r.d, true); fitShape(r.p, true);
+      const h = r.d.h;
+      if (prev) newConn(prev.id, r.p.id);
+      prev = r.p; y += h + 20;
+    }
+    y += 4;
+  };
+  section('設置工');
+  rows([['墨出し','機器の設置位置の墨出しを行う'],['各機器据付','各機器据付をする'],['ケーブル接続','各機器への結線、接続を行う。']]);
+  section('配線撤去工');
+  rows([['配線撤去','撤去ケーブルの確認を行う。撤去ケーブルにマーキングもしくはテープを巻く。ケーブル端より順に撤去を行う。']]);
+  section('撤去工');
+  rows([['機器撤去','機器及び付属品の撤去を行う']]);
+  section('配管・配線工');
+  rows([['配管・配線','ケーブルラックへころがし配線を行い、各機器への結線、接続を行う。\nケーブル支持を行い、表示標を取り付ける。']]);
+  section('光ケーブル敷設工');
+  rows([['ケーブル敷設準備','既設配管内へケーブルを入線し、各機器への結線、接続を行う。'],['配線','敷設時にはケーブル本体に損傷を与えないようゆっくり敷設を行う'],['接続','ケーブルの整線を行い、接続を行う。']]);
+  section('試験工');
+  rows([['試験・調整工','現地動作試験を行う。\n総合動作試験を行う。'],['後片付け','施工後の確認及び、現場周辺の清掃を行う。']]);
+
+  // ---- 2ページ目：全体フロー ----
+  const oy = pageTop(1);
+  const cx = 200, W = 130, H = 24, DH = 46;
+  let yy = oy + 85, prev = null;
+  const P = k => st.presets.find(p=>p.key===k);
+  const step = (kind, text, preset, loopBack, loopLabel)=>{
+    const h = kind==='diamond' ? DH : H;
+    const s = newShape(kind, cx-W/2, yy, W, h, {text, size:9.5, bold:kind==='diamond'});
+    if (preset){ s.fill = P(preset).color; s.preset = preset; }
+    if (prev) newConn(prev.id, s.id, prev.kind==='diamond' ? {label:'承認'} : {});
+    if (loopBack) newConn(s.id, loopBack.id, {route:'elbow', fs:'right', ts:'right', off:24, label:loopLabel||'再提出'});
+    prev = s; yy += h + 22; return s;
+  };
+  const a1 = step('rect', '施工計画書作成');  step('diamond', '施工計画書\n提出', null, a1, '修正・再提出');
+  const a2 = step('rect', '機器製作の資料作成'); step('diamond', '機器製作\n資料提出', 'p2', a2, '再提出');
+  const a3 = step('rect', '工場内試験の資料作成'); step('diamond', '工場内試験\n提出', 'p2', a3, '再提出');
+  step('rect', '設置位置確認');
+  { const s = step('rect', '機器搬入・搬出\n材料確認', 'p1'); fitShape(s, true); yy += s.h - H; }
+  step('rect', '※ 各施工種目');
+  step('rect', '総合検査', 'p2');
+  step('rect', '後片付', 'p3');
+  newShape('legend', 360, oy + 470, 150, 100, {size:10.5});
+  const out = S; S = keep; return out;
+}
+
+/* ================= 起動 ================= */
+(function init(){
+  let d = null;
+  try { const raw = localStorage.getItem(LS_KEY); if (raw) d = JSON.parse(raw); } catch(e){}
+  S = blankDoc();
+  if (d && Array.isArray(d.shapes)) S = normalizeDoc(d);
+  else S = normalizeDoc(sampleDoc());
+  syncControls(); render(); buildPanel();
+})();
+</script>
+</body>
+</html>
