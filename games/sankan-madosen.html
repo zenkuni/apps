@@ -1,0 +1,458 @@
+<!DOCTYPE html>
+<html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>三環の魔導戦</title>
+<meta name="claude:search" content="A Japanese single-player magic school game: train in lessons for five days, then fight a magic duel built on mind reading. The opponent sets spells on three magic circles first, showing only their colour and the total mana spent; the player deduces what they are and answers lane by lane. Six subjects unlock spells and bonuses while fatigue builds up; more spells are won by victories or copied in the library; opponents have habits and lies, a hard mode hides the opponent's mana total, a secret headmaster duel opens after an undefeated run, the third one is picked at random from a masked fox and a mirror princess, and the last one casts costly time magic that can cancel all three of the player's spells. Progress is saved in the browser. Illustrated dusk scene in teal and peach. School raising sim, turn-based card battle prototype.">
+<link href="https://fonts.googleapis.com/css2?family=Kaisei+Decol:wght@700&family=Zen+Maru+Gothic:wght@500;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light;--deep:#0d343c;--mid:#175059;--peach:#ffc2a3;--paper:#fff8f1;--ink:#12292e;--red:#d42a3c;--blue:#1f66cf;--white:#fff}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--deep);color:var(--paper);font:500 16px/1.6 "Zen Maru Gothic","Hiragino Maru Gothic ProN",sans-serif;overflow-x:clip}
+h1,h2,h3,.dis{font-family:"Kaisei Decol","Hiragino Mincho ProN",serif;font-weight:700;line-height:1.2;margin:0}
+button{font:inherit;color:inherit;border:0;cursor:pointer;min-height:44px;border-radius:10px}
+button:disabled{cursor:not-allowed}
+:focus-visible{outline:3px solid #fff;outline-offset:2px;box-shadow:0 0 0 6px var(--deep)}
+.wrap{max-width:940px;margin:auto;padding-inline:16px}
+[hidden]{display:none!important}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style></head><body>
+<style>
+#stage{position:relative;height:270px;background:linear-gradient(#1f6670,#e79a86 72%,#ffc2a3);overflow:hidden}
+#stage>svg{position:absolute;inset:0;width:100%;height:100%}
+#foe{position:absolute;bottom:0;left:50%;width:210px;height:232px;transform:translateX(-50%)}
+#foe.hit{animation:sh .35s}@keyframes sh{25%{margin-left:-14px}60%{margin-left:12px}}
+#top{position:absolute;top:12px;left:0;right:0;display:flex;justify-content:space-between;gap:12px}
+#top h1{font-size:22px}#top span{font-size:14px}
+#say{position:absolute;left:max(16px,calc(50% - 330px));bottom:22px;width:min(34%,210px);background:var(--paper);color:var(--ink);border-radius:14px;padding:9px 12px;font-size:14px;line-height:1.45}
+#fst{position:absolute;right:max(16px,calc(50% - 330px));bottom:22px;width:min(30%,190px);background:var(--deep);border-radius:12px;padding:9px 12px;font-size:14px}
+.bar{height:9px;border-radius:5px;background:#ffffff30;overflow:hidden;margin:1px 0 5px}.bar i{display:block;height:100%;border-radius:5px;transition:width .35s}
+.hp i{background:#ff7d70}.mp i{background:#6fd3e6}
+@media(max-width:560px){#stage{height:330px}#foe{width:170px;height:190px}#say{left:12px;bottom:auto;top:48px;width:56%}#fst{right:12px;bottom:auto;top:48px;width:36%;padding:7px 10px}}
+</style>
+<div id="stage">
+<svg viewBox="0 0 900 270" preserveAspectRatio="xMidYMax slice" aria-hidden="true">
+<circle cx="640" cy="92" r="46" fill="#ffe9d2"/><circle cx="625" cy="84" r="40" fill="#fff6ea"/>
+<path d="M0 190Q120 130 240 175T480 160T720 170T900 140V270H0Z" fill="#b9746f"/>
+<g fill="#7d5560"><path d="M90 270V110l26-46 26 46v160zM190 270V150l20-34 20 34v120zM690 270V120l30-54 30 54v150zM790 270V160l18-30 18 30v110z"/><path d="M142 170h50v100h-50zM750 180h42v90h-42z"/></g>
+<g fill="#ffd9a8"><path d="M110 130a6 6 0 0 1 12 0v16h-12zM205 170a5 5 0 0 1 10 0v13h-10zM714 145a6 6 0 0 1 12 0v16h-12zM803 178a5 5 0 0 1 10 0v13h-10zM160 195h12v16h-12z"/></g>
+<path d="M0 238Q450 214 900 238V270H0Z" fill="#0d343c"/><ellipse cx="450" cy="250" rx="230" ry="16" fill="none" stroke="#ffc2a3" stroke-width="2"/><ellipse cx="450" cy="250" rx="190" ry="11" fill="#175059"/>
+</svg>
+<div id="foe"></div>
+<div id="top" class="wrap"><h1>三環の魔導戦</h1><button class="sub" id="fast">早送り</button><span id="where"></span></div>
+<div id="say" aria-live="polite"></div><div id="fst"></div>
+</div>
+<style>
+#lanes{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-top:14px}
+.lane{background:var(--mid);border-radius:16px;padding:10px 8px;text-align:center;display:grid;gap:6px;align-content:start;position:relative}
+.lane.sel{box-shadow:0 0 0 3px var(--peach)}.lane.now{background:#26707b}
+.lane h3{font-size:15px}
+.orb{width:min(100%,92px);aspect-ratio:1;margin:auto;border-radius:50%;display:grid;place-content:center;font-weight:700;font-size:15px;line-height:1.25;padding:0;border:3px solid #ffffff55;background:#0d343c}
+.orb small{font-size:13px;font-weight:500;display:block}
+.red{background:var(--red);color:#fff;border-color:#ff9c96}.blue{background:var(--blue);color:#fff;border-color:#9cc8ff}.white{background:#fff;color:var(--ink);border-color:#ffd9c4}
+.cand{font-size:13px;line-height:1.5;min-height:3em}
+.vs{font-size:13px;min-height:1.6em;color:var(--peach);font-weight:700;line-height:1.35}
+.read{background:#0d343c;font-size:13px;padding:4px}
+.read:disabled{opacity:.45}
+.orb.time{background:#d9a441;color:#12292e;border-color:#fff1c9}.orb.void{background:#5d6a6d;color:#fff;border:3px dashed #c3cccd}
+#stage.ult{background:linear-gradient(#071a1f,#8a5a2b)}#stage.ult>svg{opacity:.45}
+#me{display:flex;flex-wrap:wrap;gap:8px 18px;align-items:center;margin:12px 0}
+#me>div{flex:1 1 130px;font-size:14px}
+#go{background:var(--peach);color:var(--ink);font-weight:700;padding:0 26px;font-size:17px}#go:disabled{opacity:.45}
+.sub{background:var(--mid);padding:0 14px;font-size:14px}
+#book{display:grid;grid-template-columns:repeat(auto-fill,minmax(148px,1fr));gap:8px;padding-bottom:22px}
+.sp{background:var(--paper);color:var(--ink);text-align:left;padding:8px 10px 8px 42px;position:relative;line-height:1.35}
+.sp::before{content:attr(data-c);position:absolute;left:8px;top:9px;width:26px;height:26px;border-radius:50%;display:grid;place-content:center;font-weight:700;font-size:14px;border:2px solid #0002;background:inherit}
+.sp.r::before{background:var(--red);color:#fff}.sp.b::before{background:var(--blue);color:#fff}.sp.w::before{background:#fff;border-color:var(--ink)}
+.sp b{display:block}.sp span{font-size:13px}.sp:disabled{opacity:.42}
+#end{background:var(--paper);color:var(--ink);border-radius:16px;padding:18px;margin:14px 0}
+#end h2{font-size:26px;margin-bottom:6px}#end p{margin:0 0 12px}#end .row{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px}
+#end .sp{border:2px solid var(--mid)}#end .go{background:var(--mid);color:#fff;padding:0 24px}
+</style>
+<style>
+#stage.day{background:linear-gradient(#4aa5b8,#f7cfae 78%)}
+#week{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px;margin:14px 0}
+#week div{background:var(--mid);border-radius:10px;padding:7px 4px;text-align:center;font-size:13px;line-height:1.4}
+#week b{display:block;font-size:16px}#week .done{opacity:.5}#week .on{background:var(--peach);color:var(--ink)}
+#rival{display:flex;gap:12px;align-items:center;margin-bottom:12px;font-size:14px}#rival svg{width:58px;height:64px;flex:none}#rival b{font-size:17px}#rival p{margin:0;flex:1}
+#subs{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:9px}
+@media(max-width:470px){#subs{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.les{background:var(--paper);color:var(--ink);text-align:left;padding:10px 12px;line-height:1.4;display:block;border-top:7px solid #8a6d62}
+.les.red{border-top-color:var(--red);background:var(--paper);color:var(--ink)}.les.blue{border-top-color:var(--blue);background:var(--paper);color:var(--ink)}.les.white{border-top-color:#ffc2a3}
+.les b{font-size:17px}.les em{font-style:normal;font-weight:700;font-size:13px;background:#a3101f;color:#fff;border-radius:6px;padding:1px 7px;margin-left:6px;white-space:nowrap}
+.les span{display:block;font-size:13px}.les .bar{background:#12292e26;margin:5px 0}.les .bar i{background:var(--mid)}
+#acts{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:12px 0 24px;font-size:14px}#acts .go{background:var(--peach);color:var(--ink);font-weight:700;padding:0 22px}
+#evt{background:var(--paper);color:var(--ink);border-radius:16px;padding:18px;margin-bottom:24px}#evt h2{font-size:23px;margin-bottom:6px}#evt p{margin:0 0 12px}
+#evt .row{display:flex;flex-wrap:wrap;gap:10px}#evt button{background:var(--mid);color:#fff;padding:8px 18px;flex:1 1 220px;text-align:left;line-height:1.4}#evt small{display:block;font-size:13px}
+.tr .bar i{background:#ffb14e}
+</style>
+<style>
+/* 対戦画面は1画面に収める。--orbと#stageの高さはfit()が決める */
+.fight #foe{height:min(232px,94%);width:auto;aspect-ratio:210/232}
+.fight #top{top:6px}.fight #say,.fight #fst{top:auto;bottom:8px;padding:6px 10px;font-size:13px;line-height:1.35}
+.fight #fst .bar{height:7px;margin:1px 0 3px}
+.fight main{padding-top:8px}.fight #lanes{margin-top:0;gap:8px}.fight .lane{padding:5px 7px 7px;gap:4px}.fight .lane h3{font-size:14px}
+.fight .orb{width:min(100%,100px);height:var(--orb,46px);min-height:0;aspect-ratio:auto;border-radius:99px;font-size:14px;line-height:1.2;color:var(--paper)}
+.fight .orb.red,.fight .orb.blue,.fight .orb.void{color:#fff}.fight .orb.white,.fight .orb.time{color:var(--ink)}
+.fight .orb.void{color:#fff!important}.fight .orb.aim{outline:3px dashed var(--peach);outline-offset:2px}
+.fight .cand{height:54px;min-height:0;line-height:18px;display:grid;place-content:center;overflow:hidden}.cand.vs{font-size:14px}
+.fight #me{margin:8px 0 2px;gap:8px;flex-wrap:nowrap}.fight #me>div{font-size:13px;line-height:1.3;flex:1 1 0}.fight #me .bar{height:7px;margin:1px 0 3px}
+.fight #me button{flex:none;padding:0 12px;font-size:14px;white-space:nowrap}.fight #go{font-size:16px}
+.fight #me button[aria-pressed=true]{background:var(--paper);color:var(--ink)}
+#tip{font-size:13px;line-height:20px;height:20px;overflow:hidden;margin-bottom:4px}
+.fight #book{gap:5px;padding-bottom:8px}
+.fight .sp{padding:3px 2px;min-height:46px;text-align:center;line-height:1.3;border:0}
+.fight .sp::before{display:none}.fight .sp b{font-size:14px;white-space:nowrap}.fight .sp span{white-space:nowrap}
+.fight .sp.r{background:var(--red);color:#fff}.fight .sp.b{background:var(--blue);color:#fff}.fight .sp.w{background:#fff}
+.sp i{font-style:normal;font-weight:700;display:inline-block;min-width:17px;line-height:17px;border-radius:9px;background:var(--ink);color:#fff;margin-right:3px}
+.pick button{text-align:left;padding:9px 12px;line-height:1.4;border:0;min-height:44px}.pick small{display:block;font-size:13px}.pick .white{background:#fff;color:var(--ink);box-shadow:inset 0 0 0 2px var(--mid)}#evt .pick .red{background:var(--red)}#evt .pick .blue{background:var(--blue)}#evt .pick .white{background:#fff;color:var(--ink)}
+.fight #book{grid-template-columns:repeat(8,minmax(0,1fr))}
+.fight h1,body:not(.fight) #fast{display:none}
+.fight #fast{min-height:32px;padding:0 12px;font-size:14px;position:relative;z-index:2}#fast[aria-pressed=true]{background:var(--paper);color:var(--ink)}
+.fight .lane h3{display:flex;justify-content:center;align-items:center;gap:5px;height:20px;white-space:nowrap}
+.pv{font:700 13px/18px "Zen Maru Gothic",sans-serif;padding:0 5px;border-radius:6px}.pv~.pv{opacity:.8}
+.pv.red{background:var(--red)}.pv.blue{background:var(--blue)}.pv.white{background:#fff;color:var(--ink)}.pv.time{background:#d9a441;color:var(--ink)}.pv.void{background:#5d6a6d}
+.fight #deck{min-height:112px}.fight #book{align-content:start}#deck{display:grid}#deck>*{grid-area:1/1}#hist{height:0;min-height:100%;overflow-y:auto;padding-bottom:8px;font-size:14px}#hist.full{height:auto;max-height:280px}
+#hist div{display:grid;grid-template-columns:6.6em repeat(3,minmax(0,1fr));gap:5px;align-items:center;padding:2px 0;font-size:13px}#hist .pv{text-align:center;line-height:22px;opacity:1}#hist p{margin:4px 0}
+.cand.few{color:var(--peach);font-weight:700}.cand.sure{font-weight:700}.cand.sure span{background:var(--peach);color:var(--ink);border-radius:8px;padding:2px 8px}
+.glow{opacity:0}.aura .glow{opacity:1;animation:gl 1.4s ease-in-out infinite alternate}@keyframes gl{from{opacity:.55}}
+.fight #book.many{grid-template-columns:repeat(9,minmax(0,1fr))}
+.card{display:flex;gap:16px;align-items:center;background:linear-gradient(120deg,#175059,#0d343c);color:#fff8f1;border-radius:14px;padding:16px;margin-bottom:14px}.card svg{width:104px;flex:none}.card .dis{font-size:30px;color:#ffc2a3}.card dl{margin:6px 0 0;display:grid;grid-template-columns:auto minmax(0,1fr);gap:2px 12px;font-size:14px}.card dt{opacity:.85}.card dd{margin:0;font-weight:700}
+#acts [aria-pressed=true]{background:var(--red);color:#fff}
+/* 育成画面も1画面に収める */
+.learn main{padding-top:8px}.learn #foe{height:min(232px,96%);width:auto;aspect-ratio:210/232}
+.learn #top{top:6px}.learn #say,.learn #fst{top:auto;bottom:8px;padding:7px 10px;font-size:13px;line-height:1.4}.learn #fst .bar{height:7px;margin:1px 0 0}
+.learn #week{margin:0 0 7px;gap:5px}.learn #week div{padding:3px 2px;line-height:1.35}.learn #week b{font-size:14px}
+.learn #rival{margin-bottom:7px;font-size:13px;line-height:1.4;gap:9px}.learn #rival svg{width:38px;height:42px}.learn #rival b{font-size:15px}
+.learn #subs{gap:6px;grid-template-columns:repeat(3,minmax(0,1fr))}.learn .les{padding:5px 9px 6px;border-top-width:5px;line-height:1.3}.learn .les b{font-size:15px}.learn .les .bar{height:6px;margin:3px 0}.learn .les em{padding:0 5px;margin-left:5px}
+.learn #acts{margin:7px 0 0;padding-bottom:8px;gap:7px;font-size:13px}.learn #acts button{font-size:14px;padding:0 12px;white-space:nowrap}.learn #acts .od{flex:1 1 230px}
+.learn #evt{margin-bottom:8px;padding:14px}
+#dl p{margin:0 0 5px;font-size:14px}
+@media(max-width:560px){.learn .wrap{padding-inline:12px}.learn #info .wrap{padding-inline:16px}.learn #say{left:10px;width:43%}.learn #fst{right:10px;width:31%}.learn #subs{grid-template-columns:repeat(2,minmax(0,1fr))}.learn #acts .od{flex-basis:100%;order:-1}.learn #acts button span{display:none}.learn #acts button{padding:0 10px}.fight #book.many{grid-template-columns:repeat(5,minmax(0,1fr))}.fight .many .sp{min-height:40px;padding:1px 2px}.card{padding:12px;gap:8px}.card svg{width:72px}h3 .pv~.pv{display:none}#tip{height:36px;line-height:18px}.fight #say{left:10px;width:39%}.fight #fst{right:10px;width:34%}.fight #book{grid-template-columns:repeat(5,minmax(0,1fr))}.fight #me button{padding:0 9px}.fight .wrap{padding-inline:12px}.fight #info .wrap{padding-inline:16px}}
+</style>
+<main class="wrap">
+<div id="lanes"></div>
+<div id="me"></div>
+<div id="end" hidden></div>
+<div id="tip"></div>
+<div id="deck"><div id="book"></div><div id="hist" tabindex="0" aria-label="この相手の戦歴"></div></div>
+<div id="school" hidden></div>
+</main>
+<style>
+#info{background:var(--peach);color:var(--ink);padding-block:30px}
+#info .g{display:grid;grid-template-columns:repeat(auto-fit,minmax(270px,1fr));gap:26px}
+#info h2{font-size:24px;margin-bottom:10px}#info p{margin:0 0 10px}
+#tri{width:100%;max-width:340px;display:block}
+.t{font-weight:700}.t.r{color:#a3101f}.t.b{color:#0d449c}.t.time{background:#d9a441;border-radius:5px;padding:0 4px}
+</style>
+<section id="info"><div class="wrap g">
+<div><h2>赤魔法の三すくみ</h2>
+<svg id="tri" viewBox="0 0 340 215" role="img" aria-label="攻撃は砕呪に勝ち、砕呪は守りに勝ち、守りは攻撃に勝つ">
+<defs><marker id="ar" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0L10 5L0 10z" fill="#12292e"/></marker></defs>
+<g stroke="#12292e" stroke-width="3" fill="none" marker-end="url(#ar)"><path d="M205 62L254 128"/><path d="M228 168H114"/><path d="M84 128L134 62"/></g>
+<g fill="#d42a3c"><circle cx="170" cy="40" r="38"/><circle cx="272" cy="168" r="38"/><circle cx="68" cy="168" r="38"/></g>
+<g fill="#fff" font-size="17" font-weight="700" text-anchor="middle"><text x="170" y="46">攻撃</text><text x="272" y="174">砕呪</text><text x="68" y="174">守り</text></g>
+</svg>
+<p>矢印の先に勝つ。攻撃同士は相殺し、差の分だけ弱い側に通る。青と白の正面は無防備で、攻撃がそのまま入る。</p><p><b>鏡喰い</b>は鏡返しだけを破る攻撃。反射されずに大きく刺さるが、盾には止められ、ほかの攻撃には撃ち負けやすい。</p></div>
+<div><h2>読むための手がかり</h2>
+<p><b>色と消費MP。</b>相手の魔法は色だけ見える。合計消費MPも見えるので、候補は自動で絞り込まれる。</p>
+<p><b>高難易度。</b>入学初日に選べる。合計消費が隠れ、候補は相手の残りMPで払えるかどうかでしか絞られない。</p><p><b>並び順。</b>左から順に発動する。増幅は右隣に効くため、青の右は強くなりやすい。</p>
+<p><b>台詞とクセ。</b>正直な相手も嘘つきもいる。枠の上に直前の手、「戦歴」にすべての手が出るので、配置の決まりを探そう。</p>
+<p><b>看破。</b>「看破」を押してから相手の魔法を選ぶと、正体が分かる。はじめは1戦に2回。シラ以降の一部の相手は、看破された次の手番に警戒して安い手でごまかす。</p></div>
+<div id="hb" hidden></div>
+<div id="ubox" hidden><h2>この相手の秘術</h2><div id="ul"></div></div>
+<div id="dbox"><h2>魔導書</h2><div id="dl"></div></div>
+
+<div><h2>育成のしくみ</h2><p><b>5日で1戦。</b>曜日の下に書かれているのが、その日の特講。授業は1日1つ。失敗でも1、成功で2、大成功で3の経験が入る。特講の日はさらに+1。</p><p><b>疲労。</b>授業で16増え、休むと45減る。30を超えると失敗が出始め、60以上で戦うと開始時のMPが4減る。</p><p><b>魔法の習得。</b>授業のほかに、対戦に勝つと3つから1つ選べる。図書館で2日写本しても同じ。習得済みの魔法をもう一度得ると、消費MPが1減る。</p><p><b>負けたら補習。</b>1日だけ授業を受けてから再挑戦できる。</p></div>
+</div></section>
+<script>
+/*core*/
+// ここを書き換えると調整できる。c=色 m=消費MP p=威力 k=種類
+const SP={
+ arrow:{n:'火矢',c:'red',m:2,p:5,k:'atk',d:'威力5の攻撃'},
+ lance:{n:'炎槍',c:'red',m:5,p:9,k:'atk',d:'威力9の攻撃'},
+ shield:{n:'盾',c:'red',m:1,p:7,k:'shd',d:'攻撃を7防ぐ。防ぐとMP+2'},
+ breaker:{n:'砕呪',c:'red',m:3,p:3,k:'brk',d:'威力3。守りを壊すと+4'},
+ mirror:{n:'鏡返し',c:'red',m:3,p:0,k:'mir',d:'攻撃をすべて跳ね返す'},
+ eater:{n:'鏡喰い',c:'red',m:2,p:3,k:'atk',eat:9,d:'威力3の攻撃。鏡返しは反射できず、威力+9'},
+ chain:{n:'連鎖雷',c:'red',m:4,p:4,k:'atk',chain:2,d:'威力4の攻撃。通れば右隣の枠からも2ダメージ(右端なら中央)。隣の盾には防がれる'},
+ amp:{n:'増幅',c:'blue',m:2,p:0,k:'amp',d:'右隣の威力+4'},
+ reso:{n:'共鳴',c:'blue',m:3,p:0,k:'res',d:'両隣の威力+3'},
+ fog:{n:'霧',c:'blue',m:1,p:0,k:'fog',d:'相手の、一つ右の威力-4'},
+ soak:{n:'吸魔',c:'blue',m:1,p:0,k:'sok',d:'この手番の被害の半分をMPに'},
+ shift:{n:'位置替え',c:'blue',m:2,p:0,k:'shf',d:'発動の直前、中央なら左右の魔法を、端なら自分と中央を入れ替える。封じられた枠にも移せる'},
+ heal:{n:'癒し',c:'white',m:3,p:6,k:'hea',d:'HPを6回復'},
+ great:{n:'大癒',c:'white',m:5,p:11,k:'hea',d:'HPを11回復'},
+ med:{n:'瞑想',c:'white',m:0,p:0,k:'med',d:'MP+4'},
+ spring:{n:'湧き水',c:'white',m:3,p:0,k:'spr',d:'この手番から3手番、終わりにHP+3。重ねると3手番に戻る'},
+ ward:{n:'魔力障壁',c:'white',m:2,p:0,k:'war',d:'この手番の被害を、HPの代わりに残りMPで受ける。MPが尽きた分はHPへ'},
+ // 秘術(s:1)。シラと学園長が使う
+ bind:{n:'影縫い',c:'red',s:1,m:4,p:0,k:'bin',d:'次の手番、正面の枠を封じる。正面から傷を受けると失敗し、鏡返しには跳ね返される'},
+ // 鏡姫ミオ専用
+ copy:{n:'鏡写し',c:'red',s:1,m:3,p:0,k:'cpy',d:'正面のこちらの魔法と同じ魔法になる。授業の強化や増幅は写せない'},
+ none:{n:'封印',c:'void',m:0,p:0,k:'non',d:'何も置けない'},
+ // ラスボス専用の大魔法(u:1)。伏せている間はほかの赤と区別がつかない
+ stop:{n:'時の静止',c:'red',u:1,m:12,p:0,k:'stp',d:'相手の3枠をすべて無効にする'},
+ doom:{n:'終刻の槍',c:'red',u:1,m:12,p:18,k:'atk',d:'威力18の攻撃'},
+ back:{n:'巻き戻し',c:'red',u:1,m:12,p:0,k:'rew',d:'直前2手番の被害をすべて回復。正面から傷を受けると失敗。正面が鏡返しなら、代わりにHP20とMP10を回復'},
+ drain:{n:'徴収',c:'red',u:1,m:12,p:0,k:'drn',d:'回避不能。相手のHPとMPを10ずつ奪い、自分のものにする'}};
+const FOES=[
+ {n:'見習いリコ',hp:20,w:{arrow:5,lance:.6,shield:3,amp:1.5,heal:1,med:3},truth:1,adapt:0,habit:'台詞はいつも本当。左に増幅を置くと、中央は必ず炎槍。',
+  l:{atk:'${L}、思いきり撃つよ!',grd:'${L}はちゃんと守るもん。',oth:'${L}に、むずかしいの置いた!'}},
+ {n:'石守ゴルド',hp:38,gain:1,w:{arrow:5,lance:5,shield:3,mirror:4,breaker:1,heal:1,spring:2.5,med:1},truth:.8,adapt:0,habit:'偶数手目の中央は必ず守り(盾か鏡返し)。砕呪がよく刺さる。傷つくと湧き水で回復し、効果が切れるまで重ねない。',
+  l:{atk:'${L}で打つ。受けてみよ。',grd:'${L}は、岩だ。',oth:'${L}は通さぬ。'}},
+ {n:'仮面のシラ',hp:50,gain:3,w:{arrow:5,lance:5,shield:2,mirror:3,breaker:3,eater:1,bind:3,amp:3,fog:2,heal:1,med:1},truth:.2,adapt:1,wary:'覗いたね? じゃあ、つまらない手にしよっと。',own:['bind'],habit:'台詞の8割は嘘。看破された次の手番は、安い魔法でごまかす。影縫いは2手続けて使わず、封じた枠を次に狙ってくる。こちらの攻撃が続くと守りを、守りが続くと砕呪を増やす。鏡返しを多用すると鏡喰いで狙う。',
+  l:{atk:'${L}から攻めちゃおうかなあ。',grd:'${L}は守っておこうっと。',oth:'${L}、何だと思う?'}},
+ {n:'時計塔のクロノ',hp:70,gain:5,mm:18,w:{arrow:5,lance:6,shield:2,mirror:3,breaker:3,eater:1,amp:2,reso:2,fog:2,great:1,med:1},truth:.5,adapt:1.4,wary:'覗かれたか。針を休めよう。',own:['stop','doom','back'],ult:{stop:3,doom:2,back:2},ul:{stop:'すべての針よ、止まれ。',doom:'終わりの刻が、お前を貫く。',back:'傷など、初めからなかった。'},habit:'看破された次の手番は、安い魔法でごまかす。合計消費が12以上なら大魔法を疑え。大魔法を撃った次の手番は必ず撃たず、同じ大魔法も続けない。鏡返しを多用すると巻き戻しが増え、鏡喰いで狙う。',
+  l:{atk:'${L}の針が、槍となる。',grd:'${L}の時は動かぬ。',oth:'${L}の歯車が回る。'}},
+ {n:'鏡姫ミオ',hp:47,gain:3,mm:14,mir:1,pow:4,w:{mirror:4,eater:3,copy:3,heal:1.5,med:1.5},truth:.6,adapt:1,own:['copy','mirror','eater'],habit:'鏡の魔法3種と、癒し・瞑想しか使わない。攻撃が続くと鏡返しを、守りや砕呪が続くと鏡喰いを増やす。11手目からは癒しを捨てて攻めてくる。',
+  l:{atk:'${L}の鏡は、お腹をすかせているの。',grd:'${L}に打てば、あなたに返るわ。',oth:'${L}に映るのは、だあれ?'}},
+ {n:'学園長セレス',hp:78,gain:5,mm:20,w:{arrow:4,lance:5,chain:4,shield:2,mirror:3,breaker:3,eater:1,bind:2.5,copy:2.5,amp:2,fog:2,great:1,spring:1,med:1},truth:.5,adapt:1.4,wary:'覗き見は減点ですよ。',own:['bind','copy','stop','doom','back','drain'],ult:{stop:3,doom:2,back:2,drain:3},ul:{stop:'鐘が鳴ります。筆を置きなさい。',doom:'これが最後の設問です。',back:'答案は、書き直せるものですよ。',drain:'授業料を、いただきましょう。'},habit:'影縫い、鏡写し、大魔法をすべて使う。看破された次の手番は、安い魔法でごまかす。大魔法を撃った次の手番は必ず撃たない。',
+  l:{atk:'${L}に、答えを書きなさい。',grd:'${L}は引っかけ問題です。',oth:'${L}は、教科書にはありませんよ。'}}];
+const LN=['左','中央','右'],GRD=['shd','mir'];
+const pick=(w,r)=>{let t=0;for(const k in w)t+=w[k];t*=r();for(const k in w)if((t-=w[k])<0)return k;return Object.keys(w)[0]};
+const cst=(k,m)=>Math.max(0,SP[k].m-(m&&m.disc&&m.disc[k]||0)-(m&&m.blue&&SP[k].c=='blue'?m.blue:0));
+const cost=(a,m)=>a.reduce((s,k)=>s+(k?cst(k,m):0),0);
+const bon=(k,m)=>!m||!SP[k].p?0:SP[k].k=='hea'?m.heal:SP[k].k=='shd'?m.shd:m.atk+(k=='lance'?m.lance:0);
+function plan(i,E,turn,past,r=Math.random){
+ const F=FOES[i],w={...F.w};
+ for(const h of['heal','great'])if(w[h])w[h]*=E.hp<E.max*.45?3:E.hp>E.max*.8?0:1;
+ if(E.mp<5&&w.med)w.med*=3;
+ if(w.spring&&(E.rg>0||E.hp>E.max-6))w.spring=0;
+ if(F.mir){const x=past.slice(-6),n=x.length||1,z=f=>x.filter(f).length/n;
+  w.mirror*=1+1.5*z(k=>SP[k].k=='atk');w.eater*=1+3*z(k=>['mir','brk','shd'].includes(SP[k].k));if(turn>10){w.heal=0;w.eater*=2.5}}
+ else if(F.adapt){const x=past.slice(-6),n=x.length||1,a=x.filter(k=>SP[k].k=='atk').length/n,g=x.filter(k=>GRD.includes(SP[k].k)).length/n;
+  w.shield*=1+F.adapt*a;w.mirror*=1+2*F.adapt*a;w.breaker*=1+3*F.adapt*g;
+  if(w.eater)w.eater*=1+9*F.adapt*x.filter(k=>SP[k].k=='mir').length/n}
+ const wy=F.wary&&E.wary&&r()<.8;E.wary=0;E.hush=wy?1:0;
+ let B=E.mp;if(wy){B=Math.min(B,4);w.med*=3;w.bind=0;w.copy=0}
+ const X=E.bind,Z=E.seal;E.bind=E.seal=null;const aim=Z!=null&&w.lance&&r()<.7?(E.mp>4&&r()<.7?'lance':'arrow'):0;
+ const out=a=>{if(X!=null)a[X]='none';if(a.includes('bind'))E.bt=turn;return a};
+ if(F.ult&&!wy){const x=past.slice(-6),q=x.filter(k=>k=='mirror').length/(x.length||1),gap=turn-(E.ut||0);
+  if(E.mp>=14&&gap>1&&r()<0.7){const u={...F.ult};u.back*=1+6*q;delete u[E.ult];if(E.hp>E.max-10||!q&&(E.last||0)+(E.last2||0)<8)delete u.back;
+   const k=E.ult=pick(u,r),j=pick([0,1,2].reduce((o,i)=>(i==X||(o[i]=1),o),{}),r),f=k=='stop'?{arrow:4,lance:5,breaker:2,med:.5}:{arrow:3,lance:3,shield:2,breaker:2,mirror:1.5,eater:1+6*q,med:1};let a;
+   do a=[0,1,2].map(i=>i==j?k:i===X?'none':pick(f,r));while(cost(a)>E.mp||a.filter(k=>SP[k].c=='red').length<2);E.ut=turn;return a}
+  if(gap>0&&r()<.6)B=Math.max(0,Math.min(E.mp,E.mp+4+(E.gain||0)-14))}
+ for(let t=0;t<200;t++){
+  const a=[0,1,2].map(()=>pick(w,r));if(aim)a[Z]=aim;if(X!=null)a[X]='none';
+  if(a.filter(k=>k=='bind').length>(E.bt==turn-1?0:1))continue;
+  if(i==0&&a[0]=='amp')a[1]='lance';
+  if(i==1&&turn%2==0)a[1]=r()<.55?'shield':'mirror';
+  if(cost(a)>B)continue;
+  if(a[2]=='amp'||a[2]=='fog')continue;
+  if(a.some((k,j)=>k=='amp'&&!SP[a[j+1]].p))continue;
+  if(a.filter(k=>SP[k].c=='white').length>1||a.filter(k=>SP[k].c=='red').length<1)continue;
+  return out(a)}
+ if(F.mir)return out(B>1?['med','eater','med']:['med','med','med']);
+ return out(B>2?['arrow','med','shield']:B>0?['med','shield','med']:['med','med','med'])}
+function line(i,a,r=Math.random,h=0){
+ const F=FOES[i];if(h)return F.wary;const u=F.ult&&a.find(k=>F.ult[k]);
+ if(F.ult&&r()<(u?.5:.2))return F.ul[u&&r()<F.truth?u:pick(Object.fromEntries(Object.keys(F.ult).filter(k=>k!=u).map(k=>[k,1])),r)];
+ let j=Math.floor(r()*3);if(a[j]=='none')j=(j+1)%3;const k=SP[a[j]].k;let s=k=='atk'?'atk':GRD.includes(k)?'grd':'oth';
+ if(r()>F.truth)s=s=='atk'?'grd':'atk';
+ return F.l[s].replace('${L}',LN[j])}
+function powers(me,op,m){return me.map((k,i)=>{if(!k||!SP[k].p)return 0;let p=SP[k].p+bon(k,m);
+ if(me[i-1]=='amp')p+=4+(m?m.amp:0);if(me[i-1]=='reso')p+=3;if(me[i+1]=='reso')p+=3;if(op&&op[i-1]=='fog')p-=4;return Math.max(0,p)})}
+// 時の静止を受けた側は3枠とも空きになる(MPは戻らない)
+const frozen=(me,op)=>op.includes('stop')?[null,null,null]:me;
+// 位置替え。中央なら左右、端なら自分と中央を入れ替える
+const shifted=a=>{const i=a.indexOf('shift');if(i<0)return a;const b=[...a],[x,y]=i==1?[0,2]:[i,1];[b[x],b[y]]=[b[y],b[x]];return b};
+// 鏡写しを、正面の魔法に置き換える
+const mime=(op,me)=>op.map((k,i)=>k=='copy'?me[i]||'none':k);
+// a側から見た一方向の結果
+function strike(a,pa,b,pb){const o={dmg:0,back:0,mp:0},A=a&&SP[a].k,B=b&&SP[b].k;
+ if(A=='atk'){if(B=='atk'||B=='shd')o.dmg=Math.max(0,pa-pb);else if(B=='mir'){if(SP[a].eat)o.dmg=pa+SP[a].eat;else o.back=pa}else o.dmg=pa;if(B=='shd')o.mp=2}
+ if(A=='brk'){if(GRD.includes(B))o.dmg=pa+4;else if(B=='brk')o.dmg=Math.max(0,pa-pb);else if(B!='atk')o.dmg=pa}
+ return o}
+function lane(i,me,op,P,E){
+ const pm=powers(me,op,P.mod),pe=powers(op,me,E.mod),x=strike(me[i],pm[i],op[i],pe[i]),y=strike(op[i],pe[i],me[i],pm[i]);
+ const nb=i<2?i+1:1,ch=(a,o,d)=>a[i]&&SP[a[i]].chain&&d>0&&o[nb]!='shield'?SP[a[i]].chain:0,cE=ch(me,op,x.dmg),cP=ch(op,me,y.dmg);
+ const toE=x.dmg+y.back+cE,toP=y.dmg+x.back+cP,t=[];if(cE||cP)t.push('連鎖!');
+ for(const[S,O,k,p,m,d,q,all]of[[P,E,me[i],pm[i],y.mp,toP,op[i],me],[E,P,op[i],pe[i],x.mp,toE,me[i],op]]){
+  if(k=='bind'){if(d)t.push('影縫い失敗');else if(q=='mirror'){S.bind=i;t.push('影縫い反射!')}else{O.bind=i;S.seal=i;t.push('次は封印')}}
+  const g=all.includes('ward')?Math.min(d,Math.max(0,S.mp)):0;if(g){S.mp-=g;t.push('障壁'+g)}
+  S.hp-=d-g;S.took=(S.took||0)+d-g;S.mp+=m;
+  if(k&&SP[k].k=='hea'&&S.hp>0)S.hp=Math.min(S.max,S.hp+p);
+  if(k=='back'&&q=='mirror'&&S.hp>0){S.hp=Math.min(S.max,S.hp+20);S.mp+=10;t.push('鏡で巻き戻し HP+20 MP+10')}
+  else if(k=='back'){const n=(S.last||0)+(S.last2||0);if(d||S.hp<=0)t.push('巻き戻し失敗');else{S.hp=Math.min(S.max,S.hp+n);t.push('巻き戻し+'+n)}}
+  if(k=='drain'&&S.hp>0){const n=Math.min(10,Math.max(0,O.mp));O.hp-=10;O.took=(O.took||0)+10;O.mp-=n;S.hp=Math.min(S.max,S.hp+10);S.mp+=n;t.push(`徴収 HP10 MP${n}`)}
+  if(k=='med')S.mp+=4+(S.mod?S.mod.med:0);S.mp=Math.min(S.mmax,S.mp)}
+ if(x.back||y.back)t.push('反射!');
+ if([[me[i],op[i]],[op[i],me[i]]].some(([a,b])=>a&&b&&SP[a].eat&&SP[b].k=='mir'))t.push('鏡を喰った!');
+ if(toE)t.push('相手に'+toE);if(toP)t.push('自分に'+toP);
+ const A=me[i]&&SP[me[i]],B=op[i]&&SP[op[i]];
+ if(A&&A.k=='hea')t.push('自分+'+pm[i]);if(B&&B.k=='hea')t.push('相手+'+pe[i]);
+ if(!t.length)t.push(x.mp||y.mp?'防いだ':A&&B&&A.k=='atk'&&B.k=='atk'?'相殺':'変化なし');
+ return{toE,toP,t:t.join(' ')}}
+function finish(me,op,P,E){for(const[S,a]of[[P,me],[E,op]]){if(a.includes('spring'))S.rg=3;if(S.rg>0){S.rg--;S.hp=Math.min(S.max,S.hp+3)}if(a.includes('soak'))S.mp+=Math.floor((S.took||0)/2);S.last2=S.last||0;S.last=S.took||0;S.took=0;S.mp=Math.min(S.mmax,S.mp+4+(S.gain||0));if(S.mod)S.hp=Math.min(S.max,S.hp+S.mod.hpr)}}
+// limを渡すと、合計消費を使わず「相手のMPで払えるか」だけで絞る(高難易度)
+function cands(i,a,known,lim=null){const pool=Object.keys({...FOES[i].w,...FOES[i].ult}),T=cost(a),o=[0,1,2].map(j=>known[j]||a[j]=='none'?[a[j]]:pool.filter(k=>SP[k].c==SP[a[j]].c)),ok=[new Set,new Set,new Set];
+ for(const x of o[0])for(const y of o[1])for(const z of o[2])if(lim==null?cost([x,y,z])==T:cost([x,y,z])<=lim){ok[0].add(x);ok[1].add(y);ok[2].add(z)}
+ return ok.map(s=>[...s])}
+// 育成。各科目Lv1〜5の効果。f(m)で能力を書き換える
+const STEP=[2,5,9,14,20],BASE=['arrow','lance','shield','breaker','amp','heal','med'];
+const SUB={
+ fire:{n:'火炎学',c:'red',p:[['攻撃と砕呪の威力+1、鏡喰いを習得',m=>{m.atk++;m.book.push('eater')}],['鏡返しを習得',m=>m.book.push('mirror')],['攻撃と砕呪の威力+1',m=>m.atk++],['盾の防御+3',m=>m.shd+=3],['炎槍の威力+3',m=>m.lance+=3]]},
+ ench:{n:'付与術',c:'blue',p:[['霧を習得',m=>m.book.push('fog')],['増幅の効果+2',m=>m.amp+=2],['共鳴と吸魔を習得',m=>m.book.push('reso','soak')],['青魔法の消費MP-1',m=>m.blue++],['増幅の効果+3',m=>m.amp+=3]]},
+ cure:{n:'療術',c:'white',p:[['回復量+2',m=>m.heal+=2],['湧き水を習得',m=>m.book.push('spring')],['大癒を習得',m=>m.book.push('great')],['回復量+2',m=>m.heal+=2],['毎手番HP+1',m=>m.hpr++]]},
+ body:{n:'体術',c:'n',p:[['最大HP+4',m=>m.hp+=4],['最大HP+4',m=>m.hp+=4],['最大HP+5',m=>m.hp+=5],['最大HP+6',m=>m.hp+=6],['最大HP+8',m=>m.hp+=8]]},
+ mana:{n:'魔力学',c:'n',p:[['最大MP+2',m=>m.mm+=2],['開始時のMP+3',m=>m.m0+=3],['毎手番のMP回復+1',m=>m.gain++],['最大MP+3',m=>m.mm+=3],['毎手番のMP回復+1',m=>m.gain++]]},
+ eye:{n:'観相学',c:'n',p:[['台詞の信用度が見える',m=>m.trust=1],['看破+1回。秘術や大魔法で相手の目が光る',m=>{m.reads++;m.aura=1}],['相手のクセが見える',m=>m.habit=1],['看破+1回',m=>m.reads++],['毎手番1か所を自動で看破',m=>m.auto=1]]}};
+const lv=x=>STEP.filter(v=>x>=v).length;
+function build(G){const m={atk:0,lance:0,shd:0,heal:0,med:0,amp:0,blue:0,hpr:0,hp:32+G.st*3,mm:12,m0:8,gain:0,reads:2,trust:0,habit:0,auto:0,disc:{},book:[...BASE]};
+ for(const k in SUB)SUB[k].p.slice(0,lv(G.xp[k])).forEach(p=>p[1](m));
+ m.book.push(...G.got||[]);m.book.forEach((k,i,a)=>{if(a.indexOf(k)<i)m.disc[k]=1});m.book=[...new Set(m.book)];
+ if(G.tired>=60)m.m0-=4;return m}
+// 勝利や図書館で選べる魔法。未習得を優先し、習得済みを選ぶと消費MP-1
+const fid=G=>G.st==4?5:G.st==2?(G.alt??2):G.st;
+const LEARN=['eater','mirror','fog','reso','soak','spring','great','chain','shift','ward'];
+function offer(G,r=Math.random){const m=build(G),sh=a=>a.map(k=>[r(),k]).sort((a,b)=>a[0]-b[0]).map(x=>x[1]),all=G.st>1?[...LEARN,'bind']:LEARN;
+ return[...sh(all.filter(k=>!m.book.includes(k))),...sh(m.book.filter(k=>!m.disc[k]&&SP[k].m))].slice(0,3)}
+const hero=G=>{const m=build(G);return{hp:m.hp,max:m.hp,mp:Math.min(m.mm,m.m0),mmax:m.mm,gain:m.gain,mod:m}};
+const enemy=st=>{const F=FOES[st];return{hp:F.hp,max:F.hp,mp:8,mmax:F.mm||12+st,gain:F.gain||0,...(F.pow?{mod:{atk:F.pow,lance:0,shd:0,heal:0,med:0,amp:0,blue:0,hpr:0}}:{})}};
+const odds=t=>{const f=Math.round(Math.min(60,Math.max(0,(t-30)*.9))),g=Math.round(Math.max(5,30-t*.35));return{f,g,s:100-f-g}};
+const week=(r=Math.random)=>{const k=Object.keys(SUB).sort(()=>r()-.5);return k.slice(0,5)};
+const newG=()=>({got:[],lib:0,alt:Math.random()<.5?2:4,st:0,xp:{fire:0,ench:0,cure:0,body:0,mana:0,eye:0},tired:0,day:0,sp:week(),ev:0,extra:0,turns:0});
+const tire=(G,n)=>G.tired=Math.max(0,Math.min(100,G.tired+n));
+function study(G,k,r=Math.random){const o=odds(G.tired),x=r()*100,q=x<o.f?0:x<o.f+o.g?2:1,b=G.sp[G.day]==k?1:0,a=lv(G.xp[k]),n=q+1+b;
+ G.xp[k]+=n;tire(G,16);G.day++;return{q,n,b,up:SUB[k].p.slice(a,lv(G.xp[k])).map(p=>p[0])}}
+/*end*/
+{
+const $=i=>document.getElementById(i);
+let S,G,busy=false,fast=false,keep=null;
+const face=(x,y,c='#12292e')=>`<g fill="${c}"><ellipse cx="${x-13}" cy="${y}" rx="3.5" ry="5"/><ellipse cx="${x+13}" cy="${y}" rx="3.5" ry="5"/></g>`;
+const ART=[
+`<path d="M58 232q4-88 47-92q43 4 47 92z" fill="#e8604c"/><path d="M105 140q43 4 47 92h-30q4-60-17-92z" fill="#bb3f3c"/><path d="M70 178q-26-8-34-32l12-5q12 16 30 19zM140 178q26-8 34-32l-12-5q-12 16-30 19z" fill="#e8604c"/><path d="M174 150l-8-62" stroke="#6b3d2c" stroke-width="6" stroke-linecap="round"/><circle cx="165" cy="80" r="11" fill="#ffe08a"/><circle cx="105" cy="112" r="36" fill="#ffdcc2"/><path d="M69 114q-2-34 36-36q38 2 36 36q-12-6-20-20q-22 16-52 20z" fill="#7c3f2a"/>${face(105,120)}<path d="M97 131q8 7 16 0" stroke="#12292e" stroke-width="3" fill="none" stroke-linecap="round"/><path d="M42 90q63-26 126 0q-20 14-63 14t-63-14z" fill="#24626d"/><path d="M68 84q10-60 72-72q-14 20-4 30q6 20 4 42q-36 12-72 0z" fill="#2f7d8a"/><path d="M69 78q36 12 71 0v8q-36 12-72 0z" fill="#ffc2a3"/>`,
+`<path d="M22 232q-4-100 40-112h86q44 12 40 112z" fill="#8a7f7c"/><path d="M148 120q44 12 40 112h-46q10-60-20-112z" fill="#655b5c"/><path d="M60 72q0-44 45-44t45 44v44q-45 22-90 0z" fill="#a89b95"/><path d="M118 29q32 6 32 43v44q-12 6-24 8q10-50-8-95z" fill="#80746f"/><path d="M64 98h82l-12 68-29 22-29-22z" fill="#f1e6da"/><path d="M105 98h41l-12 68-29 22z" fill="#d6c5b6"/><path d="M72 70h66v13H72z" fill="#4b4144"/><circle cx="90" cy="77" r="5" fill="#ffd27d"/><circle cx="121" cy="77" r="5" fill="#ffd27d"/><path d="M34 160l22-8 14 16-10 22-24-2zM176 160l-22-8-14 16 10 22 24-2z" fill="#a89b95"/><path d="M80 34l10 14-6 12M136 130l12 16-6 14" stroke="#4f8f7b" stroke-width="4" fill="none"/>`,
+`<path d="M150 226q58-20 44-86q-6-24-22-30q8 50-40 76z" fill="#f08b4b"/><path d="M194 140q-6-24-22-30q2 14-1 28z" fill="#fff"/><path d="M56 232q6-92 49-96q43 4 49 96z" fill="#f7efe8"/><path d="M105 136q43 4 49 96h-32q4-60-17-96z" fill="#d9c6c4"/><path d="M76 160l29 28 29-28" stroke="#d42a3c" stroke-width="7" fill="none"/><path d="M62 84L58 20l34 28zM148 84l4-64-34 28z" fill="#f08b4b"/><path d="M66 60l-2-26 16 14zM144 60l2-26-16 14z" fill="#12292e"/><path d="M58 84q2-42 47-42t47 42q-6 40-47 56q-41-16-47-56z" fill="#fff8f1"/><path d="M105 42q45 0 47 42q-6 40-47 56z" fill="#eedbd2"/><path d="M74 88q12-14 24 0q-12 6-24 0zM112 88q12-14 24 0q-12 6-24 0z" fill="#12292e"/><path d="M105 56l7 12-7 12-7-12zM66 104l18 3M66 113l18 0M144 104l-18 3M144 113l-18 0" stroke="#d42a3c" stroke-width="4" fill="#d42a3c"/><circle cx="105" cy="122" r="5" fill="#12292e"/>`,
+`<path d="M44 232q0-96 34-112h54q34 16 34 112z" fill="#1c2f46"/><path d="M132 120q34 16 34 112h-44q8-60-10-112z" fill="#122033"/><path d="M78 120l27 34 27-34z" fill="#c9995a"/><circle cx="105" cy="74" r="50" fill="#c9995a"/><path d="M105 24a50 50 0 0 1 0 100q22-50 0-100z" fill="#a37440"/><circle cx="105" cy="74" r="40" fill="#fff6e6"/><path d="M105 38v8M105 102v8M69 74h8M133 74h8" stroke="#12292e" stroke-width="4"/><path d="M105 74L88 54M105 74l24-10" stroke="#12292e" stroke-width="5" stroke-linecap="round"/><circle cx="105" cy="74" r="5" fill="#d42a3c"/><path d="M76 24h58l-6-22H82z" fill="#1c2f46"/><path d="M62 24h86v7H62z" fill="#122033"/><path d="M50 170q-20 6-28 30M160 170q20 6 28 30" stroke="#1c2f46" stroke-width="16" stroke-linecap="round" fill="none"/><g fill="none" stroke="#c9995a" stroke-width="5"><circle cx="105" cy="188" r="14"/><circle cx="105" cy="188" r="4"/></g>`,
+`<ellipse cx="105" cy="92" rx="72" ry="88" fill="#c9995a"/><ellipse cx="105" cy="92" rx="62" ry="78" fill="#bfe6ea"/><path d="M62 46q30-34 66-26L70 146q-24-50-8-100z" fill="#e4f7f7"/><path d="M96 0h18l6 12H90z" fill="#d42a3c"/><path d="M64 110q-14-66 41-68q55 2 41 68q8 40-2 70H66q-10-30-2-70z" fill="#eef0f6"/><path d="M105 42q55 2 41 68q8 40-2 70h-24q14-80-15-138z" fill="#c4c9dc"/><path d="M52 232q2-78 53-82q51 4 53 82z" fill="#7a3558"/><path d="M105 150q51 4 53 82h-34q6-54-19-82z" fill="#5a2442"/><circle cx="105" cy="104" r="33" fill="#ffe4d3"/><path d="M71 104q0-38 34-39q34 1 34 39q-10-8-14-22q-20 12-40 0q-4 14-14 22z" fill="#eef0f6"/>${face(105,110)}<path d="M98 122q7 5 14 0" stroke="#12292e" stroke-width="3" fill="none" stroke-linecap="round"/><path d="M92 66l13-9 13 9-13 7z" fill="#d42a3c"/><path d="M78 152l27 22 27-22-6-6-21 14-21-14z" fill="#fff8f1"/><path d="M150 214l14-26" stroke="#c9995a" stroke-width="7" stroke-linecap="round"/><circle cx="172" cy="172" r="21" fill="#c9995a"/><circle cx="172" cy="172" r="15" fill="#e4f7f7"/><path d="M164 178l12-16" stroke="#fff" stroke-width="4" stroke-linecap="round"/><path d="M60 178q-22 8-20 34l14 2q2-16 16-20zM146 186q8 6 6 22l-12 4q0-14-6-20z" fill="#7a3558"/>`,
+`<g fill="none" stroke-width="6"><circle cx="105" cy="78" r="70" stroke="#fff8f1"/><circle cx="58" cy="60" r="30" stroke="#d42a3c"/><circle cx="152" cy="60" r="30" stroke="#5fa0ff"/></g><path d="M34 232q0-92 71-98q71 6 71 98z" fill="#fff8f1"/><path d="M105 134q71 6 71 98h-46q8-66-25-98z" fill="#d8cdd6"/><path d="M88 138h34l-6 94H94z" fill="#175059"/><path d="M105 138h17l-6 94h-11z" fill="#0d343c"/><path d="M78 140l27 20 27-20-6-8-21 12-21-12z" fill="#d9a441"/><circle cx="105" cy="38" r="19" fill="#d5d9e6"/><path d="M116 22a19 19 0 0 1-2 33q8-16 2-33z" fill="#aeb5c9"/><path d="M66 100q-6-54 39-56q45 2 39 56q0 14-8 22H74q-8-8-8-22z" fill="#e6e9f2"/><path d="M105 44q45 2 39 56q0 14-8 22h-12q12-40-19-78z" fill="#bcc3d6"/><circle cx="105" cy="98" r="33" fill="#f3cfb4"/><path d="M72 94q4-34 33-34t33 34q-14-6-24-20q-16 18-42 20z" fill="#e6e9f2"/>${face(105,102)}<circle cx="118" cy="102" r="11" fill="none" stroke="#d9a441" stroke-width="3"/><path d="M129 104q6 14 2 28" stroke="#d9a441" stroke-width="2" fill="none"/><path d="M97 118q8 5 16 0" stroke="#12292e" stroke-width="3" fill="none" stroke-linecap="round"/><path d="M36 232V120" stroke="#8a5a34" stroke-width="7" stroke-linecap="round"/><path d="M36 92l13 17-13 17-13-17z" fill="#d9a441"/><circle cx="37" cy="172" r="10" fill="#f3cfb4"/>`];
+const EYE=[,,[[86,86],[124,86]],[[90,70],[120,70]],[[92,110],[118,110]],[[92,102],[118,102]]];
+const glow=i=>`<g class="glow">${(EYE[i]||[]).map(([x,y])=>`<circle cx="${x}" cy="${y}" r="17" fill="#ff3d5e" opacity=".35"/><circle cx="${x}" cy="${y}" r="10" fill="#ff3d5e" opacity=".75"/><circle cx="${x}" cy="${y}" r="5" fill="#fff"/>`).join('')}</g>`;
+const bars=(o)=>`HP <b>${Math.max(0,o.hp)}</b>/${o.max}<div class="bar hp"><i style="width:${Math.max(0,o.hp)/o.max*100}%"></i></div>MP <b>${o.mp}</b>/${o.mmax}<div class="bar mp"><i style="width:${o.mp/o.mmax*100}%"></i></div>`;
+const rgb=(o,q)=>bars(o).replace('<div',(q.rg?` 泉+3×${q.rg}`:'')+'<div');
+function begin(){const P=hero(G);S={scene:'battle',st:fid(G),no:G.st,book:P.mod.book,turn:0,past:[],hist:[],reads:P.mod.reads,phase:'set',P,E:enemy(fid(G))};next()}
+const EV=[
+ {t:'書庫の灯り',d:'閉館後の書庫に、灯りがひとつ残っている。',a:[['朝まで読みふける','火炎学+3、疲労+15',()=>{gain('fire',3);tire(G,15)}],['見回りに任せて寝る','疲労-25',()=>tire(G,-25)]]},
+ {t:'リコの頼みごと',d:'先週の相手、リコが杖を抱えて待っていた。「練習、つきあって!」',a:[['構えのクセを見てやる','観相学+3、疲労+10',()=>{gain('eye',3);tire(G,10)}],['代わりに杖の芯を見せてもらう','魔力学+2',()=>gain('mana',2)]]},
+ {t:'ゴルドの石運び',d:'崩れた石垣の前で、ゴルドが黙って石を積んでいる。',a:[['一緒に積む','体術+4、疲労+20',()=>{gain('body',4);tire(G,20)}],['手の傷を治してやる','療術+2',()=>gain('cure',2)]]},
+ {t:'シラの賭け',d:'「コインの裏表、当てたら秘伝を教えてあげる」。仮面の奥で目が笑う。',a:[['賭けに乗る','半々で付与術+5。外れると疲労+15',()=>{if(Math.random()<.5)gain('ench',5);else{tire(G,15);G.msg='外れ。朝まで掃除を手伝わされた。'}}],['コインの細工を調べる','付与術+2',()=>gain('ench',2)]]},
+ {t:'四人の後押し',d:'破った相手たちが中庭に集まっている。「学園長に挑むんだって?」',a:[['全員と手合わせする','火炎学+3、療術+3、疲労+25',()=>{gain('fire',3);const m=G.msg;gain('cure',3);G.msg=m+G.msg;tire(G,25)}],['助言だけもらって休む','観相学+2、疲労-20',()=>{gain('eye',2);tire(G,-20)}]]}];
+const stat=()=>G.stat=G.stat||{dmg:{},rd:{}};
+const top1=o=>Object.entries(o).sort((a,b)=>b[1]-a[1])[0];
+const offers=()=>{const m=build(G);G.offer=G.offer||offer(G);return`<div class="row pick">${G.offer.map(k=>`<button data-gift="${k}" class="${SP[k].c}"><b>${SP[k].n}</b> MP${cst(k,m)}<small>${m.book.includes(k)?'習得済み。消費MPが1減る':SP[k].d}</small></button>`).join('')}</div>`};
+function take(k){(G.got=G.got||[]).push(k);G.offer=null;G.msg=`${SP[k].n}を${build(G).disc[k]?'極めた。消費MP-1。':'習得した!'}`}
+function gain(k,n){const a=lv(G.xp[k]);G.xp[k]+=n;const u=SUB[k].p.slice(a,lv(G.xp[k])).map(p=>p[0]);G.msg=`${SUB[k].n}+${n}。${u.length?u.join('、')+'!':''}`}
+function term(){scrollTo(0,0);G.day=0;G.sp=week();G.ev=0;tire(G,-20);G.msg=G.st?'新しい週だ。疲労が20減った。':'今日から授業。何を伸ばそう?';S={scene:'school',st:fid(G)};draw()}
+function lesson(k){
+ if(k=='rest'){tire(G,-45);G.day++;G.msg='ぐっすり休んだ。疲労が45減った。'}
+ else if(k=='lib'){tire(G,8);G.day++;G.lib=(G.lib||0)+1;G.msg='古い魔導書を半分写した。';if(G.lib>1){G.lib=0;G.offer=offer(G);G.msg='写本が仕上がった。'}}
+ else{const o=study(G,k);G.msg=`${['失敗…','成功。','大成功!'][o.q]}${SUB[k].n}+${o.n}${o.b?'(特講)':''}。${o.up.length?o.up.join('、')+'!':''}`}
+ if(G.day==3&&!G.ev&&!G.make)G.ev=1;draw()}
+const STU=`<path d="M50 232q0-88 55-94q55 6 55 94z" fill="#1d5f6b"/><path d="M105 138q55 6 55 94h-36q8-60-19-94z" fill="#134650"/><path d="M84 142l21 26 21-26 6 8-27 34-27-34z" fill="#ffc2a3"/><path d="M99 172h12l5 40-11 12-11-12z" fill="#d42a3c"/><circle cx="105" cy="98" r="41" fill="#ffdcc2"/><path d="M62 104q-6-52 43-54q50 2 43 54q-8-6-12-22q-26 6-44-8q-10 20-30 30z" fill="#3b2a35"/><path d="M118 52q36 8 30 52q-8-6-12-22q-6 0-10-1z" fill="#291c26"/>${face(105,104)}<path d="M96 118q9 8 18 0" stroke="#12292e" stroke-width="3" fill="none" stroke-linecap="round"/><path d="M48 176l54 8v40l-54-8z" fill="#d42a3c"/><path d="M162 176l-54 8v40l54-8z" fill="#a81f30"/><path d="M54 182l46 7v28l-46-7zM156 182l-46 7v28l46-7z" fill="#fff8f1"/><path d="M60 192l32 5M60 201l32 5M118 197l32-5M118 206l32-5" stroke="#b9a" stroke-width="3"/>`;
+function drawSchool(){
+ const F=FOES[fid(G)],m=build(G),o=odds(G.tired),end=G.day>=(G.make?1:5),D=['月','火','水','木','金'];
+ if($('foe').dataset.i!='s'){$('foe').dataset.i='s';$('foe').className='';$('foe').innerHTML=`<svg viewBox="0 0 210 232" width="100%" height="100%" role="img" aria-label="あなた">${STU}</svg>`}
+ $('where').textContent=G.make?'補習の日':`${G.st>3?'首席試験の週':`第${G.st+1}週/全4週`} ${end?'週末':D[G.day]+'曜日'}`;
+ $('say').innerHTML=G.msg||'';
+ $('fst').innerHTML=`最大HP <b>${m.hp}</b><br>最大MP <b>${m.mm}</b><br>疲労 <b>${G.tired}</b>/100<div class="tr"><div class="bar"><i style="width:${G.tired}%"></i></div></div>`;
+ const wk=G.make?'':`<div id="week" aria-label="今週の特講">${D.map((d,i)=>`<div class="${i<G.day?'done':i==G.day?'on':''}"><b>${d}</b>${SUB[G.sp[i]].n}</div>`).join('')}</div>`;
+ const rv=`<div id="rival"><svg viewBox="0 0 210 232" aria-hidden="true">${ART[fid(G)]}</svg><p><b>${end?'対戦当日':G.make?'再戦は明日':`対戦まであと${5-G.day}日`} ${F.n}</b><br>HP ${F.hp}。${m.trust?`台詞の信用度 ${F.truth*10}割。`:''}${m.habit?'クセは下に記載。':'クセは不明。'}</p></div>`;
+ let body;
+ if(G.offer)body=`<div id="evt"><h2>写本の仕上げ</h2><p>写し取った魔導書から、魔法を1つ習得する。</p>${offers()}</div>`;
+ else if(G.ev==1){const e=EV[G.st];body=`<div id="evt"><h2>${e.t}</h2><p>${e.d}</p><div class="row">${e.a.map((a,i)=>`<button data-ev="${i}"><b>${a[0]}</b><small>${a[1]}</small></button>`).join('')}</div></div>`}
+ else{body=`<div id="subs">${Object.keys(SUB).map(k=>{const q=SUB[k],x=G.xp[k],l=lv(x),lo=l?STEP[l-1]:0,hi=STEP[l];
+  return `<button class="les ${q.c}" data-les="${k}" ${end||l==5?'disabled':''}><b>${q.n} Lv${l}</b>${!end&&!G.make&&G.sp[G.day]==k?'<em>特講+1</em>':''}<div class="bar"><i style="width:${l==5?100:(x-lo)/(hi-lo)*100}%"></i></div><span>${l==5?'最高レベル':`あと${hi-x}で${q.p[l][0]}`}</span></button>`}).join('')}</div>
+  <div id="acts">${end?'<button class="go" data-act="fight">対戦に向かう</button>':`<button class="go" data-les="rest">休む</button><button class="sub" data-les="lib"><span>図書館で</span>写本 ${G.lib||0}/2</button>`}<span class="od">${end?(G.tired>=60?'疲労が60以上なので、開始時のMPが4減る。':'準備は整った。'):`今日の授業: 大成功${o.g}% 成功${o.s}% 失敗${o.f}%`}</span>${G.st==0&&G.day==0&&!G.make?`<button class="sub" data-act="hard" aria-pressed="${!!G.hard}">難易度: ${G.hard?'高':'通常'}</button>`:''}<button class="sub" data-act="new">${G.sure?'本当に最初から?':'最初から'}</button></div>`}
+ $('hb').hidden=!m.habit;$('hb').innerHTML=`<h2>${F.n}のクセ</h2><p>${F.habit}</p>`;$('school').innerHTML=wk+rv+body}
+function next(){S.turn++;S.foe=plan(S.st,S.E,S.turn,S.past);S.known=S.foe.map(k=>+(k=='none'));if(S.P.mod.auto){const o=[0,1,2].filter(i=>!S.known[i]);S.known[o[Math.floor(Math.random()*o.length)]]=1}S.lim=S.E.mp;S.void=0;S.hv=false;S.aim=false;S.tip='';S.mine=[null,null,null];S.vs=['','',''];S.say=line(S.st,S.foe,Math.random,S.E.hush);
+ S.lock=S.P.bind??-1;S.P.bind=null;
+ S.sel=S.lock==0?1:0;S.phase='set';draw()}
+const des=k=>{const m=S.P.mod,s=SP[k],p=s.p+bon(k,m);if(s.chain)return`威力${p}の攻撃。通れば隣の枠からも${s.chain}。隣の盾には防がれる`;if(s.eat)return`威力${p}の攻撃。鏡返しは反射できず、威力+${s.eat}`;return{atk:`威力${p}の攻撃`,shd:`攻撃を${p}防ぐ。防ぐとMP+2`,brk:`威力${p}。守りを壊すと+4`,amp:`右隣の威力+${4+m.amp}`,hea:`HPを${p}回復`,med:`MP+${4+m.med}`}[s.k]||s.d};
+const eff=(k,m)=>{const s=SP[k],p=s.p+bon(k,m);return s.eat?'鏡破り':{atk:'威力'+p,shd:'防ぐ'+p,brk:'守破り',mir:'反射',amp:'右+'+(4+(m?m.amp:0)),res:'隣+3',fog:'敵-4',sok:'吸収',hea:'回復'+p,med:'MP+'+(4+(m?m.med:0)),spr:'+3×3',shf:'入替',war:'MP盾',bin:'枠封じ',cpy:'写し取る',non:'空き',stp:'全枠無効',rew:'傷を戻す',drn:'HPMP吸収'}[s.k]};
+const spb=(k,dis)=>`<button class="sp ${SP[k].c[0]}" data-sp="${k}" aria-label="${SP[k].n} MP${cst(k,S.P.mod)} ${des(k)}" ${dis?'disabled':''}><b>${SP[k].n}</b><span><i>${cst(k,S.P.mod)}</i>${eff(k,S.P.mod)}</span></button>`;
+const pv=k=>`<span class="pv ${SP[k].u?'time':SP[k].c}">${SP[k].n}</span>`;
+const say=k=>`${SP[k].n}(MP${cst(k,S.P.mod)}): ${des(k)}`;
+// 対戦画面が表示領域に収まるように、枠と背景の高さを決める
+function fit(){const st=$('stage'),R=document.documentElement.style;if(S.scene=='school'){st.style.height=Math.max(132,Math.min(300,innerHeight-document.querySelector('main').offsetHeight))+'px';return}
+ if(S.phase!='set')return;const m=document.querySelector('main'),H=innerHeight;R.setProperty('--orb','46px');
+ const o=46+Math.max(0,Math.min(38,(H-m.offsetHeight-190)/2));R.setProperty('--orb',o+'px');
+ st.style.height=Math.max(124,Math.min(300,H-m.offsetHeight))+'px'}
+addEventListener('resize',()=>S&&fit());
+function save(){if(!busy)try{localStorage.setItem('sankan',JSON.stringify({S,G}))}catch(e){}}
+function draw(now=-1){
+ const sc=S.scene=='school';$('stage').className=sc?'day':'';document.body.className=sc?'learn':'fight';$('tip').hidden=$('dbox').hidden=sc;$('school').hidden=!sc;if(!sc)$('hb').hidden=true;own();$('lanes').hidden=sc;save();
+ if(sc){$('me').style.display=$('book').style.display=$('hist').style.display='none';$('end').hidden=true;drawSchool();fit();return}
+ const M=S.P.mod;
+ const F=FOES[S.st],left=S.P.mp-(S.phase=='set'?cost(S.mine,M):0),C=cands(S.st,S.foe,S.known,G.hard?S.lim??S.E.mp:null),set=S.phase=='set'&&!busy,pw=powers(S.mine,null,M);
+ if($('foe').dataset.i!=S.st){$('foe').dataset.i=S.st;$('foe').innerHTML=`<svg viewBox="0 0 210 232" width="100%" height="100%" role="img" aria-label="${F.n}">${ART[S.st]}${glow(S.st)}</svg>`}
+ const au=M.aura&&S.phase=='set'&&S.foe.some(k=>SP[k].s||SP[k].u);$('foe').classList.toggle('aura',!!au);
+ $('where').textContent=`${G.hard?'高難易度 ':''}${S.st==5?'首席試験':`第${(S.no??S.st)+1}戦/全4戦`} ${S.turn}手目`;
+ $('say').innerHTML=`<b>${F.n}</b><br>「${S.say}」${M.trust?`<br><b>信用度${F.truth*10}割${au?' 目が光る':''}</b>`:''}`;
+ $('fst').innerHTML=rgb(S.E,S.E)+`今回の消費 <b>${G.hard&&S.phase=='set'&&!busy?'?':cost(S.foe)}</b>`;
+ $('lanes').innerHTML=[0,1,2].map(i=>{const f=SP[S.foe[i]],m=S.mine[i]&&SP[S.mine[i]],L=S.lock==i;
+  return `<div class="lane ${set&&S.sel==i?'sel':''} ${now==i?'now':''}"><h3>${LN[i]}${S.hist.slice(-3).reverse().map(([t,a])=>pv(a[i])).join('')}</h3>
+  <button class="orb ${S.known[i]&&f.u?'time':f.c} ${S.aim&&!S.known[i]?'aim':''}" data-read="${i}" ${set&&S.aim&&!S.known[i]?'':'disabled'} aria-label="相手の${LN[i]} ${S.known[i]?f.n:'未知'}">${S.known[i]?f.n:'?'}<small>${S.known[i]&&f.u?'大魔法':{red:'赤',blue:'青',white:'白',void:'封'}[f.c]}</small></button>
+  <div class="cand ${S.vs[i]?'vs':S.known[i]||C[i].length>3?'':C[i].length>1?'few':'sure'}">${S.vs[i]||(S.known[i]?eff(S.foe[i],S.E.mod):(C[i].length>3&&C[i].some(k=>SP[k].u)?`大魔法か、ほかの赤${C[i].filter(k=>!SP[k].u).length}種`:C[i].length>6?`赤${C[i].length}種のどれか`:(C[i].length==1?`<span>${SP[C[i][0]].n}で確定</span>`:C[i].map(k=>SP[k].n).join('、'))))}</div>
+  <button class="orb ${m?m.c:''} ${S.void?'void':''}" data-lane="${i}" ${!set||L?'disabled':''} aria-label="自分の${LN[i]} ${L?'封印中':m?m.n+' 押すと外す':'空き'}">${L?'封印中':m?m.n+`<small>${S.void?'無効':pw[i]?(m.k=='hea'?'回復':m.k=='shd'?'防ぐ':'威力')+pw[i]:eff(S.mine[i],M)}</small>`:S.sel==i&&set?'置く':'空き'}</button></div>`}).join('');
+ $('me').innerHTML=`<div>あなた ${rgb({...S.P,mp:left},S.P)}</div><button id="go" ${set?'':'disabled'}>発動</button><button class="sub" id="aim" aria-pressed="${!!S.aim}" ${set&&S.reads?'':'disabled'}>看破${S.reads}</button><button class="sub" id="log" aria-pressed="${!!S.hv}" ${busy?'disabled':''}>戦歴</button>`;
+ $('tip').textContent=S.hv?'相手が置いた魔法と合計消費。新しい順':S.aim?'見破りたい相手の魔法を選ぶ':S.tip||(S.lock>=0?`影縫いで${LN[S.lock]}の枠は使えない`:S.P.rg?`湧き水の効果はあと${S.P.rg}回`:'枠を選び、下の魔法を置く');$('tip').style.display=S.phase=='set'?'':'none';
+ $('dl').innerHTML=(M.habit?`<p><b>${F.n}のクセ。</b>${F.habit}</p>`:'')+S.book.map(k=>`<p><b>${SP[k].n}</b> MP${cst(k,M)} ${des(k)}</p>`).join('');
+ $('me').hidden=$('book').hidden=S.phase!='set';$('me').style.display=S.phase=='set'?'':'none';$('book').style.display=S.phase=='set'?'':'none';
+ const free=left+(S.mine[S.sel]?cst(S.mine[S.sel],M):0);
+ $('book').className=S.book.length>15?'many':'';$('book').innerHTML=S.book.map(k=>spb(k,!set||cst(k,M)>free)).join('');
+ $('hist').innerHTML=S.hist.length?S.hist.map(([t,a])=>`<div><span>${t}手目 MP${cost(a)}</span>${a.map(pv).join('')}</div>`).reverse().join(''):'<p>まだ記録がない。1手終えると、相手の配置がここに残る。</p>';
+ const hv=S.phase!='set'||S.hv;$('hist').style.display=hv?'':'none';$('hist').className=S.phase!='set'?'full':'';$('book').style.visibility=hv?'hidden':'';$('fast').setAttribute('aria-pressed',fast);
+ const e=$('end');e.hidden=S.phase=='set';if(!busy)fit();
+ if(S.phase=='win')e.innerHTML=`<h2>${F.n}に勝利</h2>${S.fin?`<p><b>決まり手 ${SP[S.fin].n}</b></p>`:''}<p>相手のクセ: ${F.habit}</p><p>最大HPが3上がる。魔法を1つ選んで習得し、次の週へ進む。</p>${offers()}`;
+ if(S.phase=='lose')e.innerHTML=`<h2>敗北</h2><p>相手のクセ: ${F.habit}</p><div class="row"><button class="go" data-act="make">補習を1日受けて再挑戦</button><button class="go" data-act="retry">すぐ再挑戦</button></div>`;
+ if(S.phase=='clear'){const T=stat(),d=top1(T.dmg),q=top1(T.rd),ex=S.st==5,go=!ex&&G.extra==0;
+  e.innerHTML=`<h2>${ex?'学園長を破った!':'卒業おめでとう'}</h2><div class="card"><svg viewBox="0 0 210 232" aria-hidden="true">${STU}</svg><div><span class="dis">${ex?'伝説の首席':G.grade}</span>${G.hard?' <b>高難易度</b>':''}<dl>
+  <dt>MVP魔法</dt><dd>${d?`${SP[d[0]].n} 合計${d[1]}ダメージ`:'なし'}</dd><dt>決まり手</dt><dd>${T.fin?SP[T.fin].n:'なし'}</dd><dt>最も看破した相手</dt><dd>${q?`${FOES[q[0]].n} ${q[1]}回`:'一度も使わず'}</dd>
+  <dt>得意科目</dt><dd>${Object.keys(SUB).sort((a,b)=>G.xp[b]-G.xp[a]).slice(0,2).map(k=>SUB[k].n+' Lv'+lv(G.xp[k])).join('、')}</dd><dt>総手数</dt><dd>${G.turns}手</dd><dt>補習・再挑戦</dt><dd>${G.extra}回</dd></dl></div></div>
+  ${go?`<h3>首席試験への招待状</h3><p>一度も負けずに卒業した者だけに、学園長セレスが挑戦を許す。魔法を1つ選ぶと、5日間の準備のあと試験に進む。</p>${offers()}<p></p>`:ex?'':'<p>補習も再挑戦もせずに卒業すると、特別な試験への招待状が届く。</p>'}<div class="row"><button class="go" data-act="new">もう一度入学する</button><button class="go" data-act="newhard">高難易度で入学する</button></div>`}}
+function own(){const F=FOES[S.st];$('ubox').hidden=!F.own;$('ul').innerHTML=(F.ult?'<p>ほかの赤に紛れて1枠に置かれる。どれも消費MPは12。手がかりは合計消費(高難易度では見えない)と台詞だが、台詞の半分は嘘で、撃たない手番にも匂わせてくる。</p>':'')+(F.own||[]).map(k=>`<p><b>${SP[k].n}</b> MP${SP[k].m}。${SP[k].d}。${k=='stop'?'無効にされた魔法のMPは戻らない。':k=='doom'?'鏡返しで跳ね返せる。':k=='drain'?'盾、鏡返し、魔力障壁でも防げない。MPは残っている分しか奪われないので、先に使えば損が減る。':k=='copy'&&F.pow?'ミオの攻撃は写したものも含めて威力+4。鍛えた攻撃や増幅なら撃ち勝てる。':''}</p>`).join('')}
+const wait=ms=>new Promise(r=>setTimeout(r,fast?ms/5:ms));
+async function run(){
+ keep=JSON.parse(JSON.stringify(S));busy=true;S.P.mp-=cost(S.mine,S.P.mod);S.E.mp-=cost(S.foe);
+ const log=[];
+ if(S.mine.includes('shift')&&!S.foe.includes('stop')){S.mine=shifted(S.mine);S.lock=-1;S.tip='位置替え! 魔法の場所を入れ替えた';paint(-1);await wait(900)}
+ const show=frozen(S.mine,S.foe),foe=mime(S.foe,show),ui=S.foe.findIndex(k=>SP[k].u);let dead=false;
+ if(ui>=0){S.known[ui]=1;S.say=`大魔法、${SP[S.foe[ui]].n}!`;S.void=show!=S.mine;paint(ui);$('stage').className='ult';await wait(1400)}
+ for(let i=0;i<3&&!dead;i++){S.known[i]=1;const hp=S.E.hp,r=lane(i,show,foe,S.P,S.E);if(r.toE&&show[i])log.push([show[i],Math.min(hp,r.toE)]);S.vs[i]=(S.foe[i]=='copy'?(foe[i]=='none'?'写すものなし ':SP[foe[i]].n+'を写した '):'')+r.t;paint(i);
+  if(r.toE){$('foe').classList.remove('hit');void $('foe').offsetWidth;$('foe').classList.add('hit')}
+  await wait(1000);dead=S.P.hp<=0||S.E.hp<=0}
+ S.hist.push([S.turn,S.foe]);S.past.push(...S.mine.filter(Boolean));G.turns++;const T=stat();for(const[k,n]of log)T.dmg[k]=(T.dmg[k]||0)+n;if(S.E.hp<=0&&log.length)S.fin=T.fin=log[log.length-1][0];busy=false;keep=null;
+ if(S.E.hp<=0&&S.st==3)G.grade=G.grade||(G.extra==0?'首席':G.extra<3?'優等':'卒業');
+ if(S.E.hp<=0)S.phase=S.st==3||S.st==5?'clear':'win';else if(S.P.hp<=0)S.phase='lose';
+ if(S.phase!='set'){S.known=[1,1,1];draw();$('end').scrollIntoView({block:'nearest'});return}
+ finish(show,foe,S.P,S.E);await wait(500);next()}
+// 発動中はMPを二重に引かずに描く
+function paint(i){const mp=S.P.mp;S.P.mp+=cost(S.mine,S.P.mod);draw(i);S.P.mp=mp}
+document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const d=b.dataset;
+ if(b.id=='fast'){fast=!fast;b.setAttribute('aria-pressed',fast);return}
+ if(busy)return;let foc='';
+ if(b.id=='log'){S.hv=!S.hv;foc='#log';draw()}
+ else if(b.id=='aim'){S.aim=!S.aim;foc='#aim';draw()}
+ else if(d.sp){S.aim=false;S.tip=say(d.sp);S.mine[S.sel]=d.sp;foc=`[data-sp=${d.sp}]`;const n=[0,1,2].find(i=>!S.mine[i]&&i!=S.lock);if(n!=null)S.sel=n;draw()}
+ else if(d.lane){const i=+d.lane;foc=`[data-lane="${i}"]`;if(S.mine[i])S.mine[i]=null;S.sel=i;draw()}
+ else if(d.read){S.known[+d.read]=1;S.E.wary=1;{const R=stat().rd;R[S.st]=(R[S.st]||0)+1}S.reads--;S.aim=false;foc='#aim';draw()}
+ else if(b.id=='go'){S.aim=false;run()}
+ else if(d.les){foc=`[data-les=${d.les}]`;lesson(d.les)}
+ else if(d.gift){const w=S.phase=='win'||S.phase=='clear';take(d.gift);if(w){const m=G.msg;G.st++;term();G.msg=m+G.msg}draw()}
+ else if(d.ev){G.ev=2;EV[G.st].a[+d.ev][2]();if(!G.msg)G.msg='';draw()}
+ else if(d.act=='fight'){G.make=0;begin();scrollTo(0,0)}
+ else if(d.act=='term'){G.st++;term()}
+ else if(d.act=='retry'){G.extra++;begin();scrollTo(0,0)}
+ else if(d.act=='make'){G.extra++;G.make=1;G.day=0;G.sp=[];G.msg='補習だ。何を補おう?';scrollTo(0,0);S={scene:'school',st:fid(G)};draw()}
+ else if(d.act=='hard'){G.hard=!G.hard;G.msg=G.hard?'高難易度。相手の合計消費MPが見えなくなる。':'通常の難易度。相手の合計消費MPが見える。';foc='[data-act=hard]';draw()}
+ else if(d.act=='newhard'){G=newG();G.hard=true;term()}
+ else if(d.act=='new'){if(S.scene=='school'&&!G.sure){G.sure=1;draw();G.sure=0}else{G=newG();term()}}
+ if(foc)document.querySelector(foc)?.focus({preventScroll:true})});
+for(const t of['pointerover','focusin'])document.addEventListener(t,e=>{const b=e.target.closest?.('[data-sp]');if(b&&!busy&&!S.aim)$('tip').textContent=say(b.dataset.sp)});
+const h=window.claude?.hot;h?.snapshot?.(()=>({S:keep||S,G,fast}));
+const boot=d=>{d=d||{};if(!d.S)try{d=JSON.parse(localStorage.getItem('sankan'))||{}}catch(e){}
+ fast=!!d.fast;if(d.G&&d.S){G=d.G;G.alt=G.alt||(G.st<2&&Math.random()<.5?4:2);S=d.S;if(S.scene=='battle'&&S.P)S.P.mod=S.P.mod||build(G);draw()}
+ else{G=newG();if(d.S){G.st=d.S.st;for(const k in G.xp)G.xp[k]=2*G.st}term()}};
+h?.ready?h.ready(boot):boot(h?.data);
+}
+</script></body></html>
