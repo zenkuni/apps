@@ -1,0 +1,398 @@
+<!DOCTYPE html>
+<html lang="ja"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>うらおもて牧場</title>
+<meta name="claude:search" content="ひとり用のカードパズルゲーム。めぐみとわざわいが表裏になったカードを毎回2枚から1枚選び、ピンチが続くと届く逆転カードも使って、3×3の地形に羊を並べて、春・夏・秋のあいだに冬を越せる暖かさを目指す。季節で色が変わる牧場と手描き風の羊の絵。ソロ、戦略、配置パズル、ブラウザゲーム。">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Mochiy+Pop+One&family=Zen+Maru+Gothic:wght@500;700&display=swap">
+<style>
+:root{color-scheme:light;--ink:#33263a;--paper:#fffaf0;--red:#d8364f;--sky1:#ffd0dc;--sky2:#fff1dc;--far:#b9dfa5;--land:#7cbf6c;--soil:#8a5a3c}
+[data-s=summer]{--sky1:#58c3ec;--sky2:#d8f5f7;--far:#8fd6a0;--land:#3fa468}
+[data-s=autumn]{--sky1:#ff9e6b;--sky2:#ffe6b0;--far:#efc06a;--land:#d08a3c}
+[data-s=winter]{--sky1:#8fa8dd;--sky2:#e9eefc;--far:#eef3fd;--land:#c3d3ef;--soil:#8394bd}
+*{box-sizing:border-box;min-width:0}[hidden]{display:none!important}
+html,body{height:100%}
+body{margin:0;background:#7cbf6c;color:var(--ink);font:500 16px/1.5 "Zen Maru Gothic","Hiragino Maru Gothic ProN",sans-serif;overflow-x:clip}
+h1,h2,.pop{font-family:"Mochiy Pop One","Hiragino Maru Gothic ProN",sans-serif;font-weight:400;line-height:1.15;margin:0}
+button{font:inherit;font-weight:700;color:inherit;border:0;border-radius:12px;min-height:44px;padding:0 14px;background:var(--paper);cursor:pointer;touch-action:manipulation}
+button:focus-visible{outline:3px solid #1b6cff;outline-offset:2px}
+button:disabled{opacity:.5;cursor:default}
+.go{background:var(--red);color:#fff}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style></head><body>
+
+<style>
+#app{position:relative;min-height:100%;background:linear-gradient(var(--sky1),var(--sky2) 230px,var(--land) 230px);overflow:hidden}
+#app>svg.bg{position:absolute;left:0;top:90px;width:100%;height:190px}
+.wrap{position:relative;max-width:1080px;margin:0 auto;padding:12px 16px max(18px,env(safe-area-inset-bottom,0px))}
+header{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center}
+h1{font-size:clamp(23px,3.6vw,34px);flex:1 1 auto}
+nav{display:flex;gap:6px}nav button{padding:0 12px;font-size:15px}#snd{display:flex;gap:6px}#snd button{width:96px;padding:0;font-size:14px}#snd #bgm{width:68px}#snd [aria-pressed=true]{background:#ffdc5c}
+#stat{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;margin:10px 0 12px;font-weight:700}
+#stat ol{list-style:none;display:flex;gap:4px;margin:0;padding:0}
+#stat li{padding:2px 11px;border-radius:99px;background:#fffaf0a0}#stat li.on{background:var(--ink);color:#fff}#stat li.past{opacity:.7;text-decoration:line-through}
+#warm{flex:1 1 230px;display:flex;align-items:center;gap:8px}
+#warm div{position:relative;flex:1;height:22px;border-radius:99px;background:#fffaf0;overflow:hidden;box-shadow:inset 0 0 0 2px var(--ink)}
+#warm i{position:absolute;inset:0 auto 0 0;background:#ff7a3d;transition:width .4s}
+#warm b{font-size:20px}
+#main{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:18px;align-items:start}
+#board{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;padding:12px;border-radius:26px;background:var(--soil);box-shadow:0 8px 0 #0003;width:100%;max-width:calc(100vh - 190px);margin:0 auto}
+.cell{position:relative;aspect-ratio:1;padding:0;border-radius:18px;min-height:0;background:none;display:flex;align-items:flex-end;justify-content:center}
+.cell>.ter{position:absolute;inset:0;width:100%;height:100%;border-radius:18px}
+.cell>span{position:absolute;left:5px;top:5px;font-size:13px;line-height:1.35;padding:1px 7px;border-radius:8px;background:#fffaf0e6;z-index:2}
+.cell .sh{position:relative;width:100%;display:flex;flex-direction:column;align-items:center;padding-bottom:5%}
+.cell .sh svg{height:auto;display:block;overflow:visible}
+.lv{display:flex;gap:3px;margin-top:-3px;padding:3px 6px;border-radius:99px;background:var(--ink)}
+.lv i{width:8px;height:8px;border-radius:50%;background:#ffffff45}.lv i.f{background:#ffdc5c}
+.cell.can{box-shadow:0 0 0 5px #fff;cursor:pointer}.cell.can::after{content:"";position:absolute;inset:0;border-radius:18px;background:#ffffff4d}
+.cell.sel{box-shadow:0 0 0 5px var(--red)}
+.cell em{position:absolute;right:5px;top:5px;z-index:3;font:400 18px/1.5 "Mochiy Pop One",sans-serif;padding:0 8px;border-radius:9px;color:#fff;background:#237a47}.cell em.m{background:#a01f3c}
+.hug{position:absolute;z-index:4;width:28px;height:28px;pointer-events:none}
+.hug.r{right:-19px;top:calc(50% - 4px)}.hug.d{bottom:-19px;left:calc(50% - 14px)}
+.new .sh{animation:pop .5s cubic-bezier(.3,1.7,.5,1)}.up .sh{animation:hop .5s}.dn .sh{animation:shake .45s}
+@keyframes pop{from{transform:scale(0)}}@keyframes hop{40%{transform:translateY(-16px) scale(1.07)}}@keyframes shake{25%{transform:translateX(-7px)}60%{transform:translateX(7px)}}
+.ghost{position:fixed;z-index:9;pointer-events:none}
+#side{display:flex;flex-direction:column;gap:12px}
+#info{background:var(--ink);color:#fff;border-radius:16px;padding:10px 14px;min-height:82px;display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center}
+#info p{margin:0;flex:1 1 180px}#act{display:flex;gap:8px;color:var(--ink)}#act:empty{display:none}
+#pair:empty{display:none}#pair{display:grid;grid-template-columns:1fr 1fr;gap:12px;perspective:900px}
+.card{display:flex;flex-direction:column;align-items:center;padding:0;border-radius:18px;overflow:hidden;background:var(--paper);box-shadow:0 6px 0 #0004;text-align:center;line-height:1.35;transition:transform .15s;width:100%}
+.card.b{background:#ecd3e2}
+.card.sel{transform:translateY(-6px);outline:5px solid var(--red)}
+.card .face{flex:1;padding:12px 10px 10px;display:flex;flex-direction:column;align-items:center;gap:3px}
+.card .face svg{width:clamp(58px,9vw,96px)}
+.card .face b{font:400 18px/1.3 "Mochiy Pop One",sans-serif}
+.card .face small{font-size:14px;font-weight:500}
+.card .back{width:100%;padding:7px 8px 8px;font-size:13px;font-weight:500;color:#fff;background:#8c2547}
+.card.b .back{background:#237a47}
+.card .back b{display:block;font-size:14px}
+.card.new{animation:deal .4s}@keyframes deal{from{transform:translateY(40px);opacity:0}}
+.ghost.card{animation:flip .8s forwards}@keyframes flip{45%{transform:rotateY(90deg)}50%{transform:rotateY(-90deg)}80%{transform:none;opacity:1}to{transform:translateY(40px);opacity:0}}
+.ghost.sh{animation:bye .8s forwards}@keyframes bye{to{transform:translate(50px,-130px) rotate(30deg);opacity:0}}
+#sp{display:flex;align-items:center;gap:10px;width:100%;min-height:46px;padding:5px 12px;border-radius:14px;background:#fffaf0d9;font-size:14px;font-weight:700;line-height:1.35;text-align:left}
+#sp:disabled{opacity:1}#sp svg{width:44px;flex:none}#sp b{display:block;font:400 17px/1.3 "Mochiy Pop One",sans-serif}#sp i{width:15px;height:15px;border-radius:50%;border:2.5px solid #a01f3c;flex:none}#sp i.f{background:#a01f3c}#sp i+i{margin-left:-5px}
+#sp.got{background:#ffdc5c;box-shadow:0 5px 0 #b87a12;min-height:58px}#sp.sel{outline:5px solid var(--red)}#sp.born{animation:born .9s}
+@keyframes born{0%{transform:scale(.3) rotate(-12deg);opacity:0}50%{transform:scale(1.1) rotate(3deg)}70%{transform:scale(.97)}}
+#next{display:flex;flex-wrap:wrap;gap:6px 10px;align-items:center;font-size:14px;font-weight:700;background:#fffaf0d9;border-radius:14px;padding:7px 12px}
+#next span{display:flex;gap:5px;align-items:center}#next svg{width:30px}
+@media(max-width:680px){#main{grid-template-columns:1fr;gap:14px}#board{gap:8px;padding:9px;max-width:min(100%,33vh)}nav{width:100%}nav button{flex:1 1 auto;padding:0 4px;font-size:14px}h1{font-size:21px}header{gap:7px}#snd button{width:86px}#snd #bgm{width:58px}#info{min-height:68px;padding:8px 12px;font-size:15px;line-height:1.4;flex-wrap:nowrap}#info p{flex:1}#act{gap:6px;flex:none}#act button{padding:0 11px}#side{gap:9px}#sp svg{width:36px}#sp.got{min-height:0;font-size:13px}#next{padding:3px 12px}#stat{gap:8px;margin:8px 0 9px;font-size:14px}#stat li{padding:2px 8px}#stat ol{gap:2px}#warm{flex:1 1 150px;gap:5px}#warm b{font-size:16px}.card .face b{font-size:16px;letter-spacing:-.03em}.card .face small{font-size:13px}.cell>span{left:3px;top:3px}.lv{padding:2px 5px}.card .face{padding:8px 6px}.card .face svg{width:50px}}
+dialog{border:0;border-radius:22px;padding:22px;width:min(680px,calc(100% - 24px));max-height:88%;background:var(--paper);color:var(--ink)}
+dialog::backdrop{background:#33263ab0}
+dialog h2{font-size:26px;margin-bottom:10px}dialog h3{margin:18px 0 6px;font-size:17px}dialog p,dialog ul{margin:6px 0}dialog ul{padding-left:1.3em}
+.row{display:flex;flex-wrap:wrap;gap:8px;margin-top:18px}.row button:not(.go){background:#eadfd3}
+.list{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:8px}
+.list{align-items:start}.two{border-radius:14px;overflow:hidden;font-size:14px;line-height:1.35}
+.two div{display:flex;gap:10px;align-items:center;padding:8px;background:#e3f0dc}.two div.b{background:#ecd3e2}.two svg{width:40px;flex:none}.two b{display:block;font-size:15px}
+.big svg{width:min(200px,50%)!important;margin:0 auto;display:block}
+</style>
+<div id="app" data-s="spring">
+<svg class="bg" viewBox="0 0 1200 190" preserveAspectRatio="none" aria-hidden="true"><path d="M0 110Q180 10 400 90T800 70T1200 100V190H0z" fill="var(--far)"/><path d="M0 150Q300 90 640 135T1200 130V190H0z" fill="var(--land)"/></svg>
+<div class="wrap">
+<header><h1>うらおもて牧場</h1><div id="snd"><button id="bgm" aria-pressed="false">♪ OFF</button><button id="se" aria-pressed="true">効果音 ON</button></div><nav><button id="undo">戻す</button><button id="deckb">カード</button><button id="help">遊び方</button><button id="newg">新しく</button></nav></header>
+<div id="stat"><ol id="seasons"></ol><div id="warm"><span>暖かさ</span><div><i></i></div><b class="pop"></b></div></div>
+<div id="main"><div id="board"></div>
+<div id="side"><div id="info"><p id="msg" aria-live="polite"></p><div id="act"></div></div><div id="pair"></div><button id="sp" data-c="sp"></button><div id="next"></div></div></div>
+</div></div>
+<dialog id="dlg"></dialog>
+
+<script>
+/* ===== ルール(画面に依存しない部分) ===== */
+const TER={barn:'小屋',hill:'丘',river:'川辺',flower:'花畑',grass:'草地'},MAX=4,SEASONS=3;
+const TARGET={easy:18,normal:23,hard:28};
+const near=i=>[i%3?i-1:-1,i%3<2?i+1:-1,i-3,i+3].filter(j=>j>=0&&j<9);
+const shp=(s,i)=>s.cells[i].s,nb=(s,i)=>near(i).filter(j=>shp(s,j)).length,safe=(s,i)=>s.cells[i].t==='barn';
+const ext=(s,f)=>f(...s.cells.filter(c=>c.s&&c.t!=='barn').map(c=>c.s.l));
+const on=t=>(s,i)=>s.cells[i].t===t;
+/* f:めぐみ面 b:わざわい面 / all:条件に合う羊すべて±1 / pick:選べるマスの条件を順に並べたもの */
+const CARDS={
+ twin:{n:2,f:{a:'twin',name:'ふたご',d:'羊の隣の空きマスに、子羊が1匹生まれる。',pick:[(s,i)=>!shp(s,i)&&nb(s,i)]},
+  b:{a:'stray',name:'まいご',d:'いちばん小さい羊が1匹いなくなる。',pick:[(s,i)=>shp(s,i)&&!safe(s,i)&&shp(s,i).l===ext(s,Math.min)]}},
+ snack:{n:2,f:{a:'snack',name:'おやつ',d:'羊を1匹選び、毛を1増やす。',pick:[(s,i)=>shp(s,i)&&shp(s,i).l<MAX]},
+  b:{a:'hungry',name:'はらぺこ',d:'いちばん大きい羊1匹の毛が1減る。',pick:[(s,i)=>shp(s,i)&&!safe(s,i)&&shp(s,i).l===ext(s,Math.max)]}},
+ flower:{n:1,f:{a:'flower',name:'花ざかり',d:'花畑の羊すべて、毛が1増える。',all:on('flower')},b:{a:'storm',name:'花あらし',d:'花畑の羊すべて、毛が1減る。',all:on('flower')}},
+ rain:{n:1,f:{a:'rain',name:'めぐみの雨',d:'川辺の羊すべて、毛が1増える。',all:on('river')},b:{a:'flood',name:'大水',d:'川辺の羊すべて、毛が1減る。',all:on('river')}},
+ sun:{n:1,f:{a:'sun',name:'ひなたぼっこ',d:'丘の羊すべて、毛が1増える。',all:on('hill')},b:{a:'thunder',name:'かみなり',d:'丘の羊すべて、毛が1減る。',all:on('hill')}},
+ hay:{n:1,f:{a:'hay',name:'草のごちそう',d:'草地の羊すべて、毛が1増える。',all:on('grass')},b:{a:'fox',name:'きつね',d:'草地の羊すべて、毛が1減る。',all:on('grass')}},
+ huddle:{n:1,f:{a:'merge',name:'おしくらまんじゅう',d:'隣に2匹以上いる羊すべて、毛が1増える。',all:(s,i)=>nb(s,i)>1},b:{a:'quarrel',name:'大げんか',d:'隣に2匹以上いる羊すべて、毛が1減る。',all:(s,i)=>nb(s,i)>1}},
+ guest:{n:1,f:{a:'guest',name:'旅の羊',d:'好きな空きマスに、子羊が1匹やってくる。',pick:[(s,i)=>!shp(s,i)]},b:{a:'dream',name:'さびしい夜',d:'隣に羊がいない羊すべて、毛が1減る。',all:(s,i)=>!nb(s,i)}},
+ call:{n:1,f:{a:'whistle',name:'笛の合図',d:'羊を1匹、好きな空きマスへ移し、毛を1増やす。',pick:[(s,i)=>shp(s,i)&&s.cells.some(c=>!c.s),(s,i)=>!shp(s,i)]},b:{a:'fog',name:'朝ぎり',d:'次の手番は散歩できない。'}},
+ blanket:{n:1,f:{a:'blanket',name:'毛糸の毛布',d:'羊を2匹まで選び、毛を1ずつ増やす。',pick:[(s,i)=>shp(s,i)&&shp(s,i).l<MAX,(s,i,p)=>shp(s,i)&&shp(s,i).l<MAX&&i!==p[0]]},
+  b:{a:'shear',name:'毛刈り',d:'毛が3以上の羊すべて、毛が1減る。',all:(s,i)=>shp(s,i).l>2}}
+};
+/* 逆転カード:わざわいで2回続けて毛が減ると1枚もらえる。手番を使わず、好きなときに使える */
+const PINCH=2,hole=(s,i,p)=>!shp(s,i)&&!p.includes(i);
+const SPECIAL={
+ gold:{a:'gold',name:'黄金の朝日',d:'すべての羊の毛が1増える。',all:()=>true},
+ family:{a:'family',name:'大家族',d:'空きマスを3つまで選び、子羊を1匹ずつ増やす。',pick:[hole,hole,hole]},
+ fleece:{a:'fleece',name:'奇跡の毛並み',d:'羊を1匹選び、毛を一気に4にする。',pick:[(s,i)=>shp(s,i)&&shp(s,i).l<MAX]},
+ meteor:{a:'meteor',name:'願いの流れ星',d:'わざわいの面のカードを、すべてめぐみに裏返す。'}
+};
+const side=c=>c.sp?SPECIAL[c.k]:CARDS[c.k][c.f?'f':'b'];
+function rnd(s){let t=s.seed=(s.seed+0x6D2B79F5)|0;t=Math.imul(t^t>>>15,t|1);t^=t+Math.imul(t^t>>>7,t|61);return((t^t>>>14)>>>0)/4294967296}
+function shuffle(s,a){for(let i=a.length-1;i>0;i--){const j=Math.floor(rnd(s)*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a}
+const links=s=>{const r=[];for(let i=0;i<9;i++)if(shp(s,i)){if(i%3<2&&shp(s,i+1))r.push([i,'r']);if(i<6&&shp(s,i+3))r.push([i,'d'])}return r};
+const wool=s=>s.cells.reduce((a,c)=>a+(c.s?c.s.l:0),0);
+const warmth=s=>wool(s)+links(s).length;
+function deal(s){s.pair=[s.deck.pop(),s.deck.pop()];s.walked=!!s.fog;s.fog=false}
+function newGame(seed,level){
+ const s={v:1,seed,level,season:0,turn:0,id:2,used:[],end:null,fog:false};
+ s.cells=shuffle(s,['barn','hill','hill','river','river','flower','flower','grass','grass']).map(t=>({t,s:null}));
+ s.cells[4].s={id:0,l:1};s.cells[near(4)[Math.floor(rnd(s)*4)]].s={id:1,l:1};
+ let u=0;s.deck=[];for(const k in CARDS)for(let i=0;i<CARDS[k].n;i++)s.deck.push({u:u++,k});
+ shuffle(s,s.deck).forEach((c,i)=>c.f=i%2===0);shuffle(s,s.deck);deal(s);return s}
+const copy=s=>JSON.parse(JSON.stringify(s));
+function walk(s0,a,b){const s=copy(s0);[s.cells[a].s,s.cells[b].s]=[s.cells[b].s,s.cells[a].s];s.walked=true;return s}
+const choices=(s,c,p)=>{const P=side(c).pick;return P&&P[p.length]?[...Array(9).keys()].filter(i=>P[p.length](s,i,p)):[]};
+const hit=(s,c)=>{const A=side(c).all;return A?[...Array(9).keys()].filter(i=>shp(s,i)&&A(s,i)&&(c.f?shp(s,i).l<MAX:!safe(s,i))):[]};
+function grow(s,i,d){const c=s.cells[i];c.s.l=Math.min(MAX,c.s.l+d);if(c.s.l<1)c.s=null}
+const judge=s=>{s.last=false;s.end=warmth(s)>=TARGET[s.level]?'win':'cold'};
+function winter(s0){const s=copy(s0);judge(s);return s}
+function special(s0,p=[]){
+ const s=copy(s0),k=s.sp;s.sp=null;s.pinch=0;
+ if(k==='gold')s.cells.forEach((c,i)=>{if(c.s)grow(s,i,1)});
+ if(k==='family')p.forEach(i=>s.cells[i].s={id:s.id++,l:1});
+ if(k==='fleece'&&p.length)s.cells[p[0]].s.l=MAX;
+ if(k==='meteor')[...s.pair,...s.deck,...s.used].forEach(c=>c.f=true);
+ if(s.last)judge(s);return s}
+function play(s0,ix,p=[]){
+ const s=copy(s0),c=s.pair[ix],o=s.pair[1-ix],k=c.k,w0=wool(s);
+ if(side(c).all)hit(s,c).forEach(i=>grow(s,i,c.f?1:-1));
+ else if(p.length){
+  if(c.f){if(k==='twin'||k==='guest')s.cells[p[0]].s={id:s.id++,l:1};
+   else if(k==='call'){s.cells[p[1]].s=s.cells[p[0]].s;s.cells[p[0]].s=null;grow(s,p[1],1)}
+   else p.forEach(i=>grow(s,i,1))}
+  else if(k==='twin')s.cells[p[0]].s=null;else grow(s,p[0],-1)}
+ if(k==='call'&&!c.f)s.fog=true;
+ if(!s.sp){s.pinch=!c.f&&wool(s)<w0?(s.pinch||0)+1:0;if(s.pinch>=PINCH){const K=Object.keys(SPECIAL),last=s.season===SEASONS-1&&!s.deck.length;s.sp=K[Math.floor(rnd(s)*(last?3:4))];s.pinch=0}}
+ c.f=!c.f;s.used.push(c,o);s.pair=[];s.turn++;
+ if(!s.cells.some(x=>x.s)){s.end='empty';return s}
+ if(!s.deck.length){
+  s.cells.forEach((x,i)=>{if(x.s&&x.t==='flower')grow(s,i,1)});
+  s.season++;if(s.season===SEASONS){s.walked=true;if(s.sp&&s.sp!=='meteor')s.last=true;else judge(s);return s}
+  s.deck=shuffle(s,s.used);s.used=[]}
+ deal(s);return s}
+/* ===== ルールここまで ===== */
+</script>
+<script>
+/* ===== BGM:このゲーム用の曲を、その場で演奏する ===== */
+const TUNE={ // 1文字=8分音符 / 数字=音階の何番目か / -=のばす / .=休み
+ mel:['5-356-5-','4-686--.','5-245-4-','3-123--.','6-356-8-','6-456--.','54245-7-','8---....',
+      '6-8-986-','5--35--.','7-5-424-','3--13--.','4-6-864-','3-5-7-5-','56542-4-','1---....'].join(''),
+ root:[1,4,5,1,6,4,5,1,4,1,5,6,4,3,5,1],
+ major:[0,2,4,5,7,9,11],minor:[0,2,3,5,7,8,10]
+};
+// key:主音 / bpm:速さ / ot:倍音(音色) / len:余韻
+const MOOD={
+ spring:{key:60,bpm:104,mode:'major',ot:4,len:.9,arp:.5},
+ summer:{key:62,bpm:124,mode:'major',ot:2,len:.55,arp:.6,shake:1},
+ autumn:{key:57,bpm:88,mode:'minor',ot:3,len:1.2,arp:.5},
+ winter:{key:65,bpm:72,mode:'major',ot:5,len:2.2,arp:.35}
+};
+function wire(ctx){
+ const out=ctx.createGain(),d=ctx.createDelay(1),fb=ctx.createGain(),wet=ctx.createGain(),c=ctx.createDynamicsCompressor();
+ d.delayTime.value=.29;fb.gain.value=.28;wet.gain.value=.25;
+ out.connect(c);out.connect(d);d.connect(fb);fb.connect(d);d.connect(wet);wet.connect(c);c.connect(ctx.destination);
+ const n=ctx.createBuffer(1,ctx.sampleRate*.06|0,ctx.sampleRate),x=n.getChannelData(0);for(let i=0;i<x.length;i++)x[i]=Math.random()*2-1;
+ return{ctx,out,noise:n}}
+function tone(W,t,midi,vol,len,type,ot){
+ const f=440*2**((midi-69)/12);
+ for(const[m,v]of ot?[[1,1],[ot,.16]]:[[1,1]]){
+  const o=W.ctx.createOscillator(),g=W.ctx.createGain(),L=m>1?len*.35:len;o.type=type;o.frequency.value=f*m;
+  g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(vol*v,t+.012);g.gain.exponentialRampToValueAtTime(.0001,t+L);
+  o.connect(g);g.connect(W.out);o.start(t);o.stop(t+L+.02)}}
+function playStep(W,step,t,mood){ // 8分音符1つぶんを鳴らし、長さを返す
+ const M=MOOD[mood],sc=TUNE[M.mode],q=30/M.bpm,at=n=>M.key+sc[(n-1)%7]+12*Math.floor((n-1)/7),ch=TUNE.mel[step],b=step%8,rt=TUNE.root[step>>3];
+ if(ch>'0'&&ch<='9'){let h=1;while(TUNE.mel[step+h]==='-')h++;tone(W,t,at(+ch)+12,.2,Math.max(M.len,h*q*1.1),'sine',M.ot)}
+ tone(W,t,at(rt+[0,2,4,2][b%4]),.1*M.arp,q*1.8,'triangle');
+ if(b%4===0)tone(W,t,at(rt+(b?4:0))-24+(rt+(b?4:0)>7?-12:0)+12,.16,q*3.6,'triangle');
+ if(M.shake&&b%2){const n=W.ctx.createBufferSource(),f=W.ctx.createBiquadFilter(),g=W.ctx.createGain();n.buffer=W.noise;f.type='highpass';f.frequency.value=6000;g.gain.value=.03;n.connect(f);f.connect(g);g.connect(W.out);n.start(t)}
+ return q}
+const BGM={W:null,on:false,timer:0,step:0,next:0,mood:null,
+ want(){try{return localStorage.getItem('uraomotebgm')!=='off'}catch(e){return true}},
+ remember(v){try{localStorage.setItem('uraomotebgm',v?'on':'off')}catch(e){}},
+ tick(){const c=this.W.ctx;if(c.state!=='running')return;if(this.next<c.currentTime)this.next=c.currentTime+.08;
+  while(this.next<c.currentTime+.35){
+   const now=document.getElementById('app').dataset.s;if(now!==this.mood&&this.step%8===0){this.mood=now;this.step=0}
+   this.next+=playStep(this.W,this.step,this.next,this.mood);this.step=(this.step+1)%TUNE.mel.length}},
+ start(){try{if(!this.W)this.W=wire(new(window.AudioContext||window.webkitAudioContext)())}catch(e){return}
+  this.on=true;const g=this.W.out.gain,c=this.W.ctx;c.resume();g.cancelScheduledValues(c.currentTime);g.setValueAtTime(.8,c.currentTime);
+  clearInterval(this.timer);this.timer=setInterval(()=>this.tick(),60);this.show()},
+ stop(){this.on=false;clearInterval(this.timer);const c=this.W.ctx,g=this.W.out.gain;g.cancelScheduledValues(c.currentTime);g.setTargetAtTime(0,c.currentTime,.08);setTimeout(()=>{if(!this.on)c.suspend()},600);this.show()},
+ show(){const b=document.getElementById('bgm');b.textContent=this.on?'♪ ON':'♪ OFF';b.setAttribute('aria-label',this.on?'BGM ON':'BGM OFF');b.setAttribute('aria-pressed',this.on)}};
+/* 効果音:BGMとは別に切り替える。音の高さは、その季節の曲に合わせる */
+const SFX={W:null,on:true,
+ init(){try{this.on=localStorage.getItem('uraomotese')!=='off'}catch(e){}this.show()},
+ show(){const b=document.getElementById('se');b.textContent=this.on?'効果音 ON':'効果音 OFF';b.setAttribute('aria-pressed',this.on)},
+ toggle(){this.on=!this.on;try{localStorage.setItem('uraomotese',this.on?'on':'off')}catch(e){}this.show();if(this.on)this.play('get')},
+ play(kind){if(!this.on)return;try{if(!this.W)this.W=wire(new(window.AudioContext||window.webkitAudioContext)())}catch(e){return}
+  const c=this.W.ctx;c.resume();this.W.out.gain.value=.9;seNotes(this.W,c.currentTime+.04,kind,document.getElementById('app').dataset.s);
+  if(BGM.on){const g=BGM.W.out.gain,t=BGM.W.ctx.currentTime;g.cancelScheduledValues(t);g.setTargetAtTime(.22,t,.05);g.setTargetAtTime(.8,t+1.5,.4)}}};
+function seNotes(W,t,kind,mood){
+ const M=MOOD[mood],k=M.key+(M.mode==='minor'?3:0);
+ if(kind==='get'){ // 届いたとき:駆け上がって和音で決まるファンファーレ
+  [0,4,7,12,16].forEach((n,i)=>tone(W,t+i*.085,k+12+n,.2,.5,'triangle',3));
+  [0,7,12,16,19].forEach(n=>tone(W,t+.5,k+n+(n?0:-12),.13,1.5,'triangle',2));
+  [24,28,31,36].forEach((n,i)=>tone(W,t+.62+i*.07,k+n,.07,.7,'sine',3))}
+ else{ // 使ったとき:きらきらと舞い上がる音
+  for(let i=0;i<14;i++)tone(W,t+i*.045,k+[0,2,4,7,9][i%5]+12*Math.floor(i/5)+12,.11+i*.004,.55,'sine',4);
+  [0,4,7,14].forEach(n=>tone(W,t+.66,k+12+n,.14,1.7,'triangle',4));tone(W,t+.66,k-12,.25,1.2,'triangle')}}
+SFX.init();
+document.addEventListener('click',e=>{
+ if(e.target.closest('#se'))SFX.toggle();
+ if(e.target.closest('#bgm')){BGM.on?BGM.stop():BGM.start();BGM.remember(BGM.on)}
+ else if(!BGM.on&&BGM.want())BGM.start()});
+document.addEventListener('visibilitychange',()=>{if(BGM.W&&BGM.on)document.hidden?BGM.W.ctx.suspend():BGM.W.ctx.resume()});
+</script>
+<script>
+{
+const $=i=>document.getElementById(i),SE=[['spring','春'],['summer','夏'],['autumn','秋'],['winter','冬']],LN={easy:'やさしい',normal:'ふつう',hard:'きびしい'};
+/* ---- 絵 ---- */
+const WOOL=[['#fffdf6','#dccfc8'],['#fff0c9','#e5c287'],['#ffd9dc','#e29aa8'],['#d6ecff','#8fb7dd'],['#e4d8ff','#a893d6'],['#c9f2dc','#7cc0a0'],['#ffdc5c','#e29a25']];
+function sheep(r){
+ const[w,d]=WOOL[r],n=8+r,g=[];
+ for(let i=0;i<n;i++){const a=i/n*6.283;g.push(`<circle cx="${(54+33*Math.cos(a)).toFixed(1)}" cy="${(58+20*Math.sin(a)).toFixed(1)}" r="${16-r*.5}"/>`)}
+ const b=g.join('')+'<ellipse cx="54" cy="58" rx="36" ry="24"/>';
+ const E='#fff',eyes=[
+  `<circle cx="87" cy="54" r="4.5" fill="${E}"/><circle cx="99" cy="54" r="4.5" fill="${E}"/><circle cx="88" cy="55" r="2.4"/><circle cx="98" cy="55" r="2.4"/>`,
+  `<path d="M83 55q4-6 8 0M95 55q4-6 8 0" fill="none" stroke="${E}" stroke-width="2.6" stroke-linecap="round"/>`,
+  `<circle cx="87" cy="53" r="5.5" fill="${E}"/><circle cx="100" cy="53" r="5.5" fill="${E}"/><circle cx="89" cy="51" r="2.4"/><circle cx="102" cy="51" r="2.4"/>`,
+  `<path d="M82 53q4 5 9 0M95 53q4 5 9 0" fill="none" stroke="${E}" stroke-width="2.6" stroke-linecap="round"/>`,
+  `<path d="M82 52h10a5 5 0 0 1-10 0M95 52h10a5 5 0 0 1-10 0" fill="${E}"/><circle cx="88" cy="54" r="2"/><circle cx="101" cy="54" r="2"/>`,
+  `<path d="M82 49l9 4M105 49l-9 4" stroke="${E}" stroke-width="2.6" stroke-linecap="round"/><circle cx="88" cy="56" r="3" fill="${E}"/><circle cx="99" cy="56" r="3" fill="${E}"/>`,
+  `<path d="M87 48l2 4 4 1-3 3 1 4-4-2-4 2 1-4-3-3 4-1zM100 48l2 4 4 1-3 3 1 4-4-2-4 2 1-4-3-3 4-1z" fill="${E}"/>`][r];
+ const acc=['',
+  '<g fill="#fff"><circle cx="78" cy="31" r="4"/><circle cx="85" cy="31" r="4"/><circle cx="79" cy="38" r="4"/><circle cx="86" cy="38" r="4"/></g><circle cx="82" cy="34.500" r="3.500" fill="#f2a01f"/>',
+  '<path d="M77 72q15 11 31 0l1 8q-16 11-33 0z" fill="#d8364f"/><path d="M82 80l-3 17 10 1 2-15z" fill="#b02440"/>',
+  '<path d="M79 71q14 9 28 0" fill="none" stroke="#33609e" stroke-width="5"/><path d="M85 88q1-13 8-13t8 13z" fill="#f0b429"/><circle cx="93" cy="90" r="3" fill="#8a5a10"/>',
+  '<ellipse cx="93" cy="36" rx="25" ry="6" fill="#c98a3a"/><path d="M79 35q0-19 14-19t14 19z" fill="#e0a850"/><path d="M79 31q14 6 28 0v4q-14 5-28 0z" fill="#d8364f"/>',
+  '<g fill="none" stroke="#a86f3c" stroke-width="7" stroke-linecap="round"><path d="M80 40q-17-2-15 13q3 9 11 4M105 40q15-3 14 12q-3 8-10 4"/></g>',
+  '<path d="M76 36l-3-21 11 9 9-14 9 14 11-9-3 21z" fill="#fff6c9" stroke="#c97b12" stroke-width="2.500" stroke-linejoin="round"/><circle cx="93" cy="29" r="3.500" fill="#d8364f"/>'][r];
+ return`<svg viewBox="0 0 122 108" style="width:${66+r*6}%" aria-hidden="true"><ellipse cx="58" cy="101" rx="44" ry="6" fill="#0003"/><path d="M36 78v22M47 80v21M66 80v21M77 78v22" stroke="#43323f" stroke-width="7" stroke-linecap="round"/><g fill="${d}">${b}</g><g fill="${w}" transform="translate(2.500 -1.500) scale(.94)">${b}</g><path d="M30 55q6-8 12 0t12 0M42 68q6-7 12 0t12 0" fill="none" stroke="${d}" stroke-width="2.500" stroke-linecap="round"/><path d="M77 47q-14-5-15 5q6 8 16 3zM109 47q12-5 13 4q-6 8-14 3z" fill="#6a5060"/><path d="M93 34q17 0 16 20q-1 22-16 22t-16-22q-1-20 16-20z" fill="#43323f"/><g fill="${w}"><circle cx="84" cy="36" r="8"/><circle cx="94" cy="33" r="9"/><circle cx="103" cy="37" r="7"/></g>${eyes}<path d="M89 67q4 4 8 0" fill="none" stroke="#f3a7ae" stroke-width="2.500" stroke-linecap="round"/>${acc}</svg>`}
+const mini=(x,y,k,c='#fff',o='')=>`<g transform="translate(${x} ${y}) scale(${k})" ${o}><path d="M-9 8v7M7 8v7" stroke="#43323f" stroke-width="4" stroke-linecap="round"/><path d="M-14 8a7 7 0 0 1-2-13a8 8 0 0 1 12-6a9 9 0 0 1 14 4a7 7 0 0 1 2 14z" fill="${c}" stroke="#43323f" stroke-width="2"/><ellipse cx="14" cy="-1" rx="6" ry="7.500" fill="#43323f"/><circle cx="15" cy="-2" r="1.500" fill="#fff"/></g>`;
+const disc=c=>`<circle cx="32" cy="32" r="30" fill="${c}"/>`;
+const ART={
+ twin:disc('#ffc2a8')+'<path d="M4 42a30 30 0 0 0 56 0z" fill="#8cc97a"/><circle cx="32" cy="22" r="10" fill="#fff3b8"/>'+mini(18,40,.85)+mini(44,42,.85),
+ stray:disc('#bfe3a8')+'<path d="M26 62q-6-16 8-24t2-22h6q10 14-4 24t0 22z" fill="#f0d8a8"/>'+mini(30,36,1.05,'#fff0c9'),
+ merge:disc('#8fd0a4')+mini(30,34,1.55)+'<path d="M6 14l10 6M58 14l-10 6M32 2v9" stroke="#d8364f" stroke-width="4" stroke-linecap="round"/>',
+ whistle:disc('#cfe3f7')+'<path d="M12 28h36v8h-9a13 13 0 1 1-25-2z" fill="#d8364f"/><circle cx="26" cy="39" r="5" fill="#7c1530"/><path d="M44 18l5-7M52 22l7-4M38 16l1-8" stroke="#2f62ac" stroke-width="3.500" stroke-linecap="round"/>',
+ thunder:disc('#5a5380')+'<path d="M14 28a9 9 0 0 1 4-17a13 13 0 0 1 24-1a9 9 0 0 1 8 18z" fill="#b9b3d6"/><path d="M34 26L22 44h9l-5 16 17-22h-9l6-12z" fill="#ffdc3c"/>',
+ fox:disc('#f3d9b0')+'<path d="M12 12l14 9h12l14-9-3 24-17 19-17-19z" fill="#e0702c"/><path d="M15 36l12 1 5 18zM49 36l-12 1-5 18z" fill="#fff"/><path d="M20 31l7 3M44 31l-7 3" stroke="#33263a" stroke-width="3" stroke-linecap="round"/><circle cx="32" cy="53" r="3.500" fill="#33263a"/>',
+ storm:disc('#6f8fae')+'<g fill="none" stroke="#fff" stroke-width="5" stroke-linecap="round"><path d="M9 24h30q9-1 8-9t-10-5M7 35h42q9 1 8 9t-10 5M14 46h18q8 1 6 8"/></g>',
+ shear:disc('#e8dfa0')+'<path d="M16 8l20 34M48 8L28 42" stroke="#75808c" stroke-width="6" stroke-linecap="round"/><g fill="none" stroke="#d8364f" stroke-width="5"><circle cx="22" cy="48" r="7.500"/><circle cx="42" cy="48" r="7.500"/></g><circle cx="32" cy="35" r="2.500" fill="#33263a"/>',
+ dream:disc('#7a6bb0')+'<path d="M40 10a18 18 0 1 0 13 27a15 15 0 0 1-13-27z" fill="#ffe9a0"/><path d="M41 15h10l-9 10h10M13 8h7l-6 8h7" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>'
+};
+Object.assign(ART,{
+ snack:disc('#ffd9a0')+'<path d="M14 52q2-26 22-28q10 2 8 12q-6 16-30 16z" fill="#f07f2e"/><path d="M14 52q24-4 30-16q0 16-30 16z" fill="#cf5f18"/><path d="M36 26q-2-12 5-16q4 6 1 14q4-9 13-8q-1 9-12 13z" fill="#3f9a50"/>',
+ hungry:disc('#d8c3d0')+mini(31,24,1.25)+'<path d="M10 42h44q-3 16-22 16t-22-16z" fill="#5b8fc4"/><ellipse cx="32" cy="42" rx="22" ry="5" fill="#33263a"/>',
+ flower:disc('#d5f0b8')+[[22,26,'#ff8fa8'],[43,22,'#fff'],[35,44,'#ffb640']].map(([x,y,c])=>[0,1,2,3,4].map(i=>`<circle cx="${(x+8*Math.cos(i*1.257)).toFixed(1)}" cy="${(y+8*Math.sin(i*1.257)).toFixed(1)}" r="5.500" fill="${c}"/>`).join('')+`<circle cx="${x}" cy="${y}" r="4.500" fill="#c9601f"/>`).join(''),
+ rain:disc('#bfe6f5')+'<path d="M14 32a9 9 0 0 1 3-17a13 13 0 0 1 24-2a10 10 0 0 1 9 19z" fill="#fff"/><g fill="#3d9bd6"><path d="M20 38q7 9 0 13q-7-4 0-13zM33 42q7 9 0 13q-7-4 0-13zM46 38q7 9 0 13q-7-4 0-13z"/></g>',
+ flood:disc('#8fb3cf')+mini(32,22,.95)+'<path d="M3 34q7-9 15 0t15 0t15 0t13 0q-1 28-29 28T3 34z" fill="#2c78b8"/><path d="M6 46q7-6 13 0t13 0t13 0t12 0" fill="none" stroke="#bfe6f5" stroke-width="3.500"/>',
+ sun:disc('#a8ddf5')+'<g stroke="#f59a1f" stroke-width="5" stroke-linecap="round"><path d="M32 7v7M32 50v7M7 32h7M50 32h7M14 14l5 5M45 45l5 5M50 14l-5 5M19 45l-5 5"/></g><circle cx="32" cy="32" r="14" fill="#ffd23f"/><path d="M27 31v2M37 31v2M28 37q4 4 8 0" fill="none" stroke="#8a4a10" stroke-width="2.500" stroke-linecap="round"/>',
+ hay:disc('#c6e89a')+'<path d="M10 52q2-30 22-32q20 2 22 32z" fill="#4fa04a"/><path d="M32 20q20 2 22 32H38q4-18-6-32z" fill="#37803c"/><path d="M18 50q0-14 5-20M28 50q-1-14 2-24M40 50q0-12-3-20" fill="none" stroke="#c6e89a" stroke-width="3" stroke-linecap="round"/><circle cx="46" cy="18" r="4" fill="#fff"/>',
+ quarrel:disc('#f0b0a0')+mini(16,38,.8)+'<g transform="matrix(-1 0 0 1 64 0)">'+mini(16,38,.8,'#ffd9dc')+'</g><path d="M32 8l4 8 9-3-4 9 6 6-10 1-5 8-4-8-11-1 7-6-4-9 9 3z" fill="#ffdc3c" stroke="#d8364f" stroke-width="2.500"/>',
+ guest:disc('#ffe1a8')+'<path d="M4 46a30 30 0 0 0 56 0q-28-12-56 0z" fill="#8cc97a"/>'+mini(34,36,1.15)+'<path d="M16 38L32 10" stroke="#8a5636" stroke-width="4" stroke-linecap="round"/><circle cx="17" cy="17" r="0"/><path d="M28 6q14-4 14 8q-8 7-15 1z" fill="#d8364f"/>',
+ gold:disc('#ff9a4a')+'<g stroke="#ffe27a" stroke-width="5" stroke-linecap="round"><path d="M32 6v9M11 15l6 7M53 15l-6 7M4 33h8M60 33h-8"/></g><path d="M12 42a20 20 0 0 1 40 0z" fill="#ffe27a"/><path d="M3 41h58a30 30 0 0 1-58 0z" fill="#6fb560"/>'+mini(31,46,.75),
+ family:disc('#ffb8c8')+mini(32,18,.75)+mini(16,38,.8,'#fff0c9')+mini(46,38,.8,'#d6ecff')+mini(31,50,.7),
+ fleece:disc('#6d55a8')+mini(30,34,1.5,'#ffdc5c')+'<g fill="#fff"><path d="M12 8l2 5 5 2-5 2-2 5-2-5-5-2 5-2zM52 6l2 4 4 2-4 2-2 4-2-4-4-2 4-2zM52 48l2 4 4 2-4 2-2 4-2-4-4-2 4-2z"/></g>',
+ meteor:disc('#26376e')+'<path d="M58 8L30 30l8 8z" fill="#ffe9a0"/><path d="M58 8L20 32l12 12z" fill="#ffc94a" opacity=".6"/><path d="M24 24l5 10 11 2-8 8 2 11-10-6-10 6 2-11-8-8 11-2z" fill="#ffe27a"/>',
+ fog:disc('#b8bfd0')+mini(32,30,1.2,'#e8eaf2')+'<g stroke="#fff" stroke-width="6" stroke-linecap="round" opacity=".92"><path d="M8 24h20M36 20h18M6 38h34M46 38h11M16 50h32"/></g>',
+ blanket:disc('#d9ecd0')+mini(32,24,1.15)+'<path d="M8 32q24 10 48 0l-3 20q-21 9-42 0z" fill="#d8364f"/><path d="M9 39q23 9 46 0l-1 6q-22 9-44 0z" fill="#fff0c9"/><path d="M22 36v19M42 36v19" stroke="#a01f3c" stroke-width="3.500"/>'
+});
+const art=k=>`<svg viewBox="0 0 64 64" aria-hidden="true">${ART[k]}</svg>`;
+const T=(a,b,g)=>`<svg class="ter" viewBox="0 0 100 100" aria-hidden="true"><path d="M0 0h100v100H0z" fill="${a}"/><path d="M0 62Q30 50 60 60T100 56V100H0z" fill="${b}"/>${g}</svg>`;
+const fl=(x,y,c)=>`<g fill="${c}"><circle cx="${x-4}" cy="${y}" r="3.500"/><circle cx="${x+4}" cy="${y}" r="3.500"/><circle cx="${x}" cy="${y-4}" r="3.500"/><circle cx="${x}" cy="${y+4}" r="3.500"/></g><circle cx="${x}" cy="${y}" r="2.500" fill="#f2a01f"/>`;
+const TILE={
+ barn:T('#f0c8a0','#d9a06a','<path d="M14 82V42L50 16l36 26v40z" fill="#c8574f"/><path d="M50 16l36 26v40H64z" fill="#a8434a"/><path d="M8 46L50 12l42 34" fill="none" stroke="#5b3340" stroke-width="7" stroke-linecap="round"/><path d="M28 82V54h44v28z" fill="#5b3340"/><path d="M28 82q22-12 44 0z" fill="#f0c860"/>'),
+ hill:T('#cdeeff','#a9d68a','<path d="M0 100Q10 44 48 32Q84 40 100 84v16z" fill="#7cc06a"/><path d="M48 32Q84 40 100 84v16H74Q80 56 48 32z" fill="#5fa755"/><path d="M62 24q3-9 12-6q9-5 12 6z" fill="#fff"/>'),
+ river:T('#a8dd8e','#86c874','<path d="M58 0Q20 34 56 54T40 100H100Q108 74 92 52T90 0z" fill="#56b4e6"/><g fill="none" stroke="#d6f1fb" stroke-width="3" stroke-linecap="round"><path d="M62 22q7-5 14 0M68 44q7-5 14 0M62 80q7-5 14 0"/></g><path d="M12 42q-2-12-6-16M15 42V22M18 42q2-10 6-14" stroke="#3f8a48" stroke-width="3" fill="none" stroke-linecap="round"/>'),
+ flower:T('#c9eba0','#a5d880',fl(16,36,'#ff8fa8')+fl(42,30,'#fff')+fl(74,24,'#c79cf0')+fl(88,46,'#ff8fa8')+fl(10,66,'#fff')+fl(90,76,'#fff')+fl(16,88,'#c79cf0')+fl(74,90,'#ff8fa8')),
+ grass:T('#d9e88c','#bdd468','<g stroke="#7fa23a" stroke-width="3.500" fill="none" stroke-linecap="round"><path d="M14 46q-1-9-6-13M17 46V29M20 46q1-9 6-12M78 36q-1-9-6-13M81 36V19M84 36q1-9 6-12M84 92q-1-9-6-13M87 92V76M90 92q1-7 4-9M8 92q-1-7-4-9M11 92V78M14 92q1-8 6-11"/></g>')
+};
+const HEART='<svg viewBox="0 0 28 28"><circle cx="14" cy="14" r="13" fill="#fffaf0"/><path d="M14 22Q4 15 6 9.500q4-5 8 0q4-5 8 0Q24 15 14 22z" fill="#ff5a3d"/></svg>';
+const sheepL=l=>sheep([0,2,4,6][l-1]);
+
+/* ---- 状態 ---- */
+const KEY='uraomote';let S,hist=[],sel=null,picks=[],wk=null,msg='',rec={play:0,win:0,best:{}},prev=new Map(),prevC=new Set(),hadSp=null;
+const store=(k,v)=>{try{if(v===undefined)return JSON.parse(localStorage.getItem(KEY+k));localStorage.setItem(KEY+k,JSON.stringify(v))}catch(e){return null}};
+const snap=()=>({S,hist:hist.slice(-40),msg}),save=()=>store('g',snap());
+const HELLO='2枚のうち1枚を使うと、裏返って次の季節に戻ってくる。羊をタップすれば散歩もできる。';
+const reset=()=>{sel=wk=null;picks=[]},cur=()=>sel===null?null:sel==='sp'?{k:S.sp,f:true,sp:true}:S.pair[sel];
+function start(l){S=newGame((Math.random()*2**31)|0,l);hist=[];reset();msg=HELLO;prev.clear();prevC.clear();$('dlg').close();save();draw()}
+const finish=()=>{if(!S.end)return;rec.play++;if(S.end==='win')rec.win++;const v=warmth(S);if(v>(rec.best[S.level]||0))rec.best[S.level]=v;store('r',rec)};
+function useSp(){const n=SPECIAL[S.sp].name,w=warmth(S);hist.push(S);S=special(S,picks);reset();SFX.play('use');msg=`逆転カード「${n}」! 暖かさ ${w}→${warmth(S)}。`;finish();save();draw();if(S.end)setTimeout(result,1100)}
+function toWinter(){hist.push(S);S=winter(S);reset();finish();save();draw();result()}
+function fire(){
+ if(sel==='sp')return useSp();
+ const c=S.pair[sel],nm=side(c).name,bk=CARDS[c.k][c.f?'b':'f'].name,w=warmth(S),sea=S.season,el=document.querySelector(`[data-c="${sel}"]`);
+ if(el){const b=el.getBoundingClientRect(),g=el.cloneNode(true);g.className=`card ghost ${c.f?'':'b'}`;g.removeAttribute('data-c');g.style.cssText=`left:${b.left}px;top:${b.top}px;width:${b.width}px;height:${b.height}px`;document.body.append(g);setTimeout(()=>{g.innerHTML=face({...c,f:!c.f});g.classList.toggle('b',c.f)},380);setTimeout(()=>g.remove(),800)}
+ hist.push(S);S=play(S,sel,picks);reset();if(S.sp&&!hist[hist.length-1].sp)SFX.play('get');
+ const v=warmth(S);msg=`「${nm}」を使い、裏の「${bk}」になった。暖かさ ${w}→${v}。`+(S.season>sea&&!S.end?`${SE[S.season][1]}が来た。花畑の羊は毛が1増えた。`:'')+(S.sp&&!hist[hist.length-1].sp?`ピンチが続き、逆転カード「${SPECIAL[S.sp].name}」が届いた!`:'');
+ if(S.last)msg=`冬が目の前。暖かさは${v}。最後に逆転カードを使える。`;
+ finish();
+ save();draw();if(S.end)setTimeout(result,900)}
+function tapCard(i){if(S.end)return;const same=sel===i;reset();if(!same)sel=i;draw()}
+function tapCell(i){
+ if(S.end)return;
+ if(sel!==null&&side(cur()).pick){
+  const c=cur();
+  if(choices(S,c,picks).includes(i)){picks.push(i);if(!choices(S,c,picks).length)return fire()}
+  else if(picks.includes(i))picks=[];
+  return draw()}
+ if(wk!==null&&near(wk).includes(i)){hist.push(S);S=walk(S,wk,i);reset();msg=`羊が${TER[S.cells[i].t]}へ散歩した。次はカードを1枚使おう。`;save();return draw()}
+ if(shp(S,i)){const same=wk===i;reset();if(S.walked)msg=S.last?'もう冬は目の前。散歩はできない。':hist.filter(h=>h.turn===S.turn).every(h=>h.walked)?'朝ぎりのため、この手番は散歩できない。':'散歩は1手番に1回まで。';else if(!same)wk=i;draw()}}
+
+/* ---- 描画 ---- */
+const face=c=>{const a=side(c),b=CARDS[c.k][c.f?'b':'f'];return`<span class="face">${art(a.a)}<b>${a.name}</b><small>${a.d}</small></span><span class="back"><b>裏:${b.name}</b>${b.d}</span>`};
+function draw(){
+ const w=warmth(S),t=TARGET[S.level],si=S.end&&S.end!=='empty'?3:S.season;
+ $('app').dataset.s=SE[si][0];
+ $('seasons').innerHTML=SE.map((x,i)=>`<li class="${i===si?'on':i<si?'past':''}">${x[1]}</li>`).join('');
+ document.querySelector('#warm i').style.width=Math.min(100,w/t*100)+'%';document.querySelector('#warm b').textContent=`${w}/${t}`;
+ $('undo').disabled=!hist.length;
+ const c=cur(),ch=c?choices(S,c,picks):wk!==null?near(wk):[],ht=c?hit(S,c):[],L=links(S);
+ for(const[id]of prev)if(!S.cells.some(x=>x.s&&x.s.id===id)){const e=document.querySelector(`[data-sh="${id}"]`);if(e){const b=e.getBoundingClientRect(),g=e.cloneNode(true);g.className='ghost sh';g.removeAttribute('data-sh');g.style.cssText=`left:${b.left}px;top:${b.top}px;width:${b.width}px`;document.body.append(g);setTimeout(()=>g.remove(),800)}}
+ $('board').innerHTML=S.cells.map((x,i)=>{
+  const q=x.s,o=q&&prev.get(q.id),cl=['cell',ch.includes(i)?'can':'',i===wk||picks.includes(i)?'sel':'',q?o===undefined?'new':o<q.l?'up':o>q.l?'dn':'':''].join(' ');
+  return`<button class="${cl}" data-i="${i}" aria-label="${TER[x.t]}${q?`、毛${q.l}の羊`:'、空き'}">${TILE[x.t]}<span>${TER[x.t]}</span>${q?`<div class="sh" data-sh="${q.id}">${sheepL(q.l)}<div class="lv">${[1,2,3,4].map(n=>`<i class="${n<=q.l?'f':''}"></i>`).join('')}</div></div>`:''}${ht.includes(i)?`<em class="${c.f?'':'m'}">${c.f?'+1':'−1'}</em>`:''}${L.filter(l=>l[0]===i).map(l=>`<div class="hug ${l[1]}">${HEART}</div>`).join('')}</button>`}).join('');
+ prev=new Map(S.cells.filter(x=>x.s).map(x=>[x.s.id,x.s.l]));
+ $('pair').innerHTML=S.pair.map((c,i)=>`<button class="card ${c.f?'':'b'} ${sel===i?'sel':''} ${prevC.has(S.turn+'-'+c.u)?'':'new'}" data-c="${i}" aria-pressed="${sel===i}">${face(c)}</button>`).join('');
+ prevC=new Set(S.pair.map(c=>S.turn+'-'+c.u));
+ const nx=S.deck.slice(-2).reverse();
+ const sp=$('sp'),X=S.sp&&SPECIAL[S.sp];sp.hidden=!!S.end;sp.disabled=!X;sp.className=X?'got '+(sel==='sp'?'sel ':'')+(hadSp!==S.sp?'born':''):'';hadSp=S.sp||null;
+ sp.innerHTML=X?`${art(X.a)}<span><b>逆転カード:${X.name}</b>${X.d}</span>`:`${[1,2].map(n=>`<i class="${n<=(S.pinch||0)?'f':''}"></i>`).join('')}<span>${S.pinch?'あと1回続けて毛が減ると、逆転カード!':'わざわいで2回続けて毛が減ると、逆転カード'}</span>`;
+ $('next').hidden=!!S.end||!!S.last;$('next').innerHTML='次に来る2枚 '+(nx.length?nx.map(c=>`<span>${art(side(c).a)}${side(c).name}</span>`).join(''):S.season<2?`<span>この手番で${SE[S.season][1]}が終わる</span>`:'<span>この手番のあと、冬が来る</span>');
+ let m=msg,a='';
+ if(S.end)a='<button class="go" data-a="result">結果を見る</button>';
+ else if(c){const f=side(c);
+  if(f.pick){if(!ch.length){m=`「${f.name}」は今、効く相手がいない。${c.sp?'取っておこう。':'効果なしで裏返せる。'}`;if(!c.sp)a='<button class="go" data-a="use">使う</button>'}
+   else{m=`「${f.name}」:`+(c.k==='call'&&c.f?picks.length?'移す先の空きマスをタップ。':'移す羊をタップ。':c.k==='blanket'&&picks.length?'もう1匹タップ。':c.k==='family'&&picks.length?`あと${3-picks.length}匹まで増やせる。`:shp(S,ch[0])?'光っている羊をタップ。':'光っている空きマスをタップ。');if((c.k==='blanket'||c.k==='family')&&picks.length)a=`<button class="go" data-a="use">${picks.length}匹で決定</button>`}}
+  else{m=f.all?ht.length?`「${f.name}」は${ht.length}匹に効く。`:`「${f.name}」は今、誰にも効かない。効果なしで裏返せる。`:`「${f.name}」:${f.d}`;a='<button class="go" data-a="use">使う</button>'}
+  a+='<button data-a="cancel">やめる</button>'}
+ else if(wk!==null){m='散歩先の、隣のマスをタップ。羊がいるマスなら入れ替わる。';a='<button data-a="cancel">やめる</button>'}
+ else if(S.last)a='<button class="go" data-a="winter">冬を迎える</button>';
+ $('msg').textContent=m;$('act').innerHTML=a}
+
+/* ---- ダイアログ ---- */
+const open=h=>{const d=$('dlg');d.innerHTML=h;if(!d.open)d.showModal();d.scrollTop=0};
+const two=(k,f=true)=>{const r=s=>{const x=CARDS[k][s];return`<div class="${s}">${art(x.a)}<span><b>${x.name}</b>${x.d}</span></div>`};return`<div class="two">${f?r('f')+r('b'):r('b')+r('f')}</div>`};
+const CL='<button class="go" data-a="close">閉じる</button>';
+const cards=a=>a.length?`<div class="list">${[...a].sort((x,y)=>x.u-y.u).map(c=>two(c.k,c.f)).join('')}</div>`:'<p>なし</p>';
+const showDeck=()=>open(`<h2>カードの行方</h2><p>上が今の面、下が裏面。</p><h3>この季節にまだ出るカード ${S.deck.length}枚</h3>${cards(S.deck)}<h3>次の季節に回ったカード ${S.used.length}枚</h3>${cards(S.used)}<div class="row">${CL}</div>`);
+const showHelp=()=>open(`<h2>遊び方</h2><p>春・夏・秋の18手番で牧場を暖かくし、冬を越せれば勝ち。</p><h3>1手番の流れ</h3><ul><li><b>散歩(1回まで、しなくてもよい)</b>:羊を隣のマスへ動かす。羊がいるマスなら入れ替わる。</li><li><b>カードを1枚使う</b>:2枚から1枚を選ぶ。使ったカードは裏返り、選ばなかったカードは同じ面のまま、次の季節に戻ってくる。</li></ul><h3>暖かさ</h3><p>羊の毛(1〜4)の合計に、隣り合う羊の組み合わせ1つにつき1を足した数。ハートの印が1組を表す。</p><h3>地形</h3><ul><li><b>小屋</b>:わざわいを受けない。</li><li><b>花畑</b>:季節の終わりに、そこにいる羊の毛が1増える。</li><li><b>丘・川辺・草地・花畑</b>:それぞれに効くめぐみとわざわいがある。</li></ul><h3>コツ</h3><p>わざわいは、効く相手がいないときに使えば損をせず、次の季節にめぐみとして戻ってくる。散歩で先に逃がしておこう。毛が0になった羊はいなくなり、全員いなくなると負け。</p><h3>逆転カード</h3><p>わざわいを使って羊の毛が減ることが2手番続くと、下の4枚から1枚が届く。空振りは数えない。手番を使わずに好きなときに使え、持てるのは1枚まで。秋の最後まで持っていれば、冬の直前にも使える。</p><div class="list">${Object.values(SPECIAL).map(x=>`<div class="two"><div style="background:#ffe89a">${art(x.a)}<span><b>${x.name}</b>${x.d}</span></div></div>`).join('')}</div><h3>カード一覧(12枚)</h3><div class="list">${Object.keys(CARDS).map(k=>two(k)).join('')}</div><p>「ふたご」と「おやつ」は2枚ずつ、ほかは1枚ずつ。</p><div class="row">${CL}</div>`);
+const starts=()=>Object.keys(TARGET).map(l=>`<button class="${l===(S?S.level:'normal')?'go':''}" data-l="${l}">${LN[l]}(暖かさ${TARGET[l]})</button>`).join('');
+const recs=()=>rec.play?`<p>通算 ${rec.play}回中 ${rec.win}勝。この難しさの最高は暖かさ${rec.best[S.level]||0}。</p>`:'';
+const showNew=()=>open(`<h2>新しく始める</h2><p>地形とカードの並びは毎回変わる。今の牧場は終わりになる。</p>${recs()}<div class="row">${starts()}<button data-a="close">やめる</button></div>`);
+function result(){if(!S.end)return;const w=warmth(S),t=TARGET[S.level],ok=S.end==='win';open(`<div style="text-align:center"><div class="big">${sheepL(ok?4:1)}</div><h2>${ok?'みんなで冬を越せた!':S.end==='empty'?'牧場がからっぽに…':'冬の寒さに届かなかった'}</h2><p>${S.end==='empty'?'最後の羊がいなくなった。':`暖かさ${w}(目標${t})。${ok?w>t?`${w-t}の余裕があった。`:'ぴったり達成。':`あと${t-w}だった。`}`}</p>${recs()}</div><div class="row" style="justify-content:center">${starts()}${ok?'':'<button data-a="undo">1手戻す</button>'}</div>`)}
+function undo(){if(!hist.length)return;if(S.end){rec.play--;if(S.end==='win')rec.win--;store('r',rec)}S=hist.pop();reset();msg='1手戻した。';$('dlg').close();save();draw()}
+
+document.addEventListener('click',e=>{
+ const b=e.target.closest('button');if(!b||b.disabled)return;const D=b.dataset;
+ if(D.i)tapCell(+D.i);else if(D.c)tapCard(D.c==='sp'?'sp':+D.c);else if(D.l)start(D.l);
+ else if(D.a==='use')fire();else if(D.a==='winter')toWinter();else if(D.a==='cancel'){reset();draw()}else if(D.a==='close')$('dlg').close();else if(D.a==='result')result();
+ else if(D.a==='undo'||b.id==='undo')undo();else if(b.id==='deckb')showDeck();else if(b.id==='help')showHelp();else if(b.id==='newg')showNew()});
+addEventListener('keydown',e=>{if(!$('dlg').open&&e.key==='Escape'&&S){reset();draw()}});
+function boot(d){const g=d&&d.S?d:store('g');rec=store('r')||rec;
+ if(g&&g.S&&g.S.v===1){S=g.S;hist=g.hist||[];msg=g.msg||HELLO;draw()}else start('normal')}
+const hot=window.claude?.hot;hot?.snapshot?.(snap);
+hot?.ready?hot.ready(boot):boot(hot?.data);
+}
+</script></body></html>
